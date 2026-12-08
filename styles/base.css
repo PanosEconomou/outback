@@ -100,7 +100,13 @@ kbd {
 /* ---------- statements: Definition / Theorem / Proposition / Lemma / Corollary ---------- */
 .stmt {
   margin-block: 24px; max-width: calc(var(--measure, 36rem) + 2 * var(--space-4)); padding: 14px var(--space-4) 2px;
-  background: var(--wash); border-radius: var(--radius-lg);
+  border-radius: var(--radius-lg); position: relative;
+}
+/* Panel fills sit on a layer under the liquid cursor's ink (z-index -1), so the drop shows on top of
+   them and under their text. This only works while .note and its ancestors form no stacking context. */
+.stmt::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+  background: var(--wash);
 }
 .stmt > :last-child { margin-bottom: 14px; }
 @media (max-width: 600px) { .stmt { margin-inline: -12px; padding-inline: 12px; } }

@@ -44,7 +44,6 @@ if (book?.dataset.src) (window.requestIdleCallback || setTimeout)(() => load(), 
 else bind();   // the home page carries its own book
 const isOverlay = book?.classList.contains('book-overlay');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const smooth = reduce ? 'auto' : 'smooth';
 
 let sel = null, section = 'contents', q = '';
 
@@ -68,16 +67,45 @@ function closeBook() {
   return true;
 }
 function scrollerTop() { return book && !book.hidden ? (top?.offsetHeight || 64) + 10 : 10; }
+
+// ---- gliding: keyboard scrolls ease toward a target; presses during a glide just move the target
+const glide = { sc: null, y: 0, pos: 0, set: 0, raf: 0 };
+const scroller = () => (isOverlay && !book.hidden ? book : window);
+const curY = (sc) => (sc === window ? scrollY : sc.scrollTop);
+const maxY = (sc) => (sc === window ? document.documentElement.scrollHeight - innerHeight : sc.scrollHeight - sc.clientHeight);
+const baseY = (sc) => (glide.raf && glide.sc === sc ? glide.y : curY(sc));   // where the view is headed
+const ahead = (sc) => baseY(sc) - curY(sc);                                   // how far it still has to go
+const absTop = (el, sc) => el.getBoundingClientRect().top - (sc === window ? 0 : sc.getBoundingClientRect().top) + curY(sc);
+function glideTo(y, sc = scroller()) {
+  y = Math.max(0, Math.min(maxY(sc), Math.round(y)));
+  if (reduce) { sc.scrollTo(0, y); return; }
+  if (!glide.raf || glide.sc !== sc) { cancelAnimationFrame(glide.raf); glide.raf = 0; glide.sc = sc; glide.pos = glide.set = curY(sc); }
+  glide.y = y;
+  if (glide.raf) return;
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (Math.abs(curY(glide.sc) - glide.set) > 3) { glide.raf = 0; return; }   // the wheel or a finger took over
+    glide.pos += (glide.y - glide.pos) * (1 - Math.exp(-dt * 11));
+    if (Math.abs(glide.y - glide.pos) < 0.5) glide.pos = glide.y;
+    glide.sc.scrollTo(0, glide.pos); glide.set = curY(glide.sc);
+    glide.raf = glide.pos === glide.y ? 0 : requestAnimationFrame(tick);
+  };
+  glide.raf = requestAnimationFrame(tick);
+}
 function reveal(el, block = 'nearest') {
+  const sc = scroller();
   // on the home page, selecting anything with the keys first lifts the sheet to the top
-  if (!isOverlay && book.getBoundingClientRect().top > 1) scrollTo({ top: book.getBoundingClientRect().top + scrollY, behavior: 'auto' });
-  // then scroll just enough to show el below the book's sticky bar
-  const r = el.getBoundingClientRect(), top = scrollerTop() + 20, bot = innerHeight - 40;
+  let lift = 0;
+  if (!isOverlay) { const bt = book.getBoundingClientRect().top - ahead(sc); if (bt > 1) lift = bt; }
+  // where el will sit once the view arrives; then move just enough to show it below the sticky bar
+  const shift = ahead(sc) + lift, r = el.getBoundingClientRect();
+  const t = r.top - shift, b = r.bottom - shift, top = scrollerTop() + 20, bot = innerHeight - 40;
   let dy = 0;
-  if (block === 'center') dy = r.top + r.height / 2 - (top + bot) / 2;
-  else if (r.top < top) dy = r.top - top;
-  else if (r.bottom > bot) dy = r.bottom - bot;
-  if (dy) (isOverlay && !book.hidden ? book : window).scrollBy({ top: dy, behavior: 'auto' });
+  if (block === 'center') dy = (t + b) / 2 - (top + bot) / 2;
+  else if (t < top) dy = t - top;
+  else if (b > bot) dy = b - bot;
+  if (dy || lift) glideTo(baseY(sc) + lift + dy, sc);
 }
 
 // ---- search
@@ -111,16 +139,18 @@ function select(el, block) {
 }
 function firstVisible(sec) {
   const list = items(sec);
-  return list.find((el) => el.getBoundingClientRect().top > scrollerTop()) || list[0];
+  const shift = ahead(scroller());
+  return list.find((el) => el.getBoundingClientRect().top - shift > scrollerTop()) || list[0];
 }
 function goSection(sec) {
   section = sec;
   if (!T) return;
   const here = sec === 'contents' && T.querySelector('.row.here:not([hidden])');
   if (here) return select(here, 'center');
-  // on the home page, c lifts the sheet to the top so its bar sticks
-  if (!isOverlay && sec === 'contents') scrollTo({ top: book.getBoundingClientRect().top + scrollY, behavior: 'auto' });
-  else document.getElementById(sec === 'contents' ? 'contents' : 'index').scrollIntoView({ behavior: 'auto' });
+  // on the home page, c lifts the sheet to the top so its bar sticks; i glides to the index
+  const sc = scroller();
+  if (!isOverlay && sec === 'contents') glideTo(absTop(book, sc), sc);
+  else glideTo(absTop(document.getElementById(sec), sc) - (top?.offsetHeight || 64) - 8, sc);
   select(firstVisible(sec));
 }
 function step(d) {
@@ -165,12 +195,12 @@ function activate() {
 
 // ---- reading a note
 const article = document.querySelector('.note');
-function scrollNote(d) { scrollBy({ top: d * innerHeight * 0.18, behavior: 'auto' }); }
+function scrollNote(d) { glideTo(baseY(window) + d * innerHeight * 0.22, window); }
 function sectionJump(d) {
-  const hs = [...article.querySelectorAll('h1, h2, h3')];
-  const y = scrollerTop() + 8;
-  if (d > 0) { const h = hs.find((h) => h.getBoundingClientRect().top > y + 4); if (h) h.scrollIntoView({ behavior: smooth }); }
-  else { const h = [...hs].reverse().find((h) => h.getBoundingClientRect().top < y - 4); if (h) h.scrollIntoView({ behavior: smooth }); else scrollTo({ top: 0, behavior: smooth }); }
+  const hs = [...article.querySelectorAll('h1, h2, h3')], shift = ahead(window), y = 24;
+  const at = (h) => h.getBoundingClientRect().top - shift;
+  const h = d > 0 ? hs.find((h) => at(h) > y + 4) : [...hs].reverse().find((h) => at(h) < y - 4);
+  glideTo(h ? absTop(h, window) - y : (d > 0 ? maxY(window) : 0), window);
 }
 
 // ---- keys
@@ -204,8 +234,8 @@ document.addEventListener('keydown', (e) => {
     K: () => (book_ ? group(-1) : article && sectionJump(-1)),
     h: () => book_ && side(-1),
     l: () => book_ && side(1),
-    g: () => (book_ ? select(items(section)[0]) : scrollTo({ top: 0, behavior: smooth })),
-    G: () => (book_ ? select(items(section).at(-1)) : scrollTo({ top: document.body.scrollHeight, behavior: smooth })),
+    g: () => (book_ ? select(items(section)[0]) : glideTo(0, window)),
+    G: () => (book_ ? select(items(section).at(-1)) : glideTo(maxY(window), window)),
     Enter: () => book_ && sel && activate(),
   }[e.key];
   if (act) { e.preventDefault(); act(); }

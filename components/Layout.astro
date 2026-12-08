@@ -13,9 +13,11 @@ interface Props {
   fonts?: { href?: string; display?: string; text?: string };
   cursor?: false | { wobble?: number; drag?: number; speed?: number };
   bodyClass?: string;
+  /** Reading widths: text column, and the wider lane for display math, figures and tables. */
+  measure?: { text?: string; wide?: string };
 }
 const {
-  title, description = '', cursor = {}, bodyClass = '',
+  title, description = '', cursor = {}, bodyClass = '', measure = {},
   palette = {
     bg: ['#fafafa', '#11171e'], card: ['#ffffff', '#18212a'], wash: ['#e3ebf4', '#1d2b38'],
     line: ['#cfd9e2', '#2c3a48'], 'line-strong': ['#7f8d9d', '#5c6e82'],
@@ -28,7 +30,8 @@ const {
   },
 } = Astro.props;
 const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l},${d})`).join(';')
-  + (fonts.display ? `;--font-display:${fonts.display}` : '') + (fonts.text ? `;--font-text:${fonts.text}` : '');
+  + (fonts.display ? `;--font-display:${fonts.display}` : '') + (fonts.text ? `;--font-text:${fonts.text}` : '')
+  + (measure.text ? `;--measure:${measure.text}` : '') + (measure.wide ? `;--measure-wide:${measure.wide}` : '');
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -40,7 +43,7 @@ const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   {fonts.href && <link rel="stylesheet" href={fonts.href} />}
-  <style set:html={`:root{${vars}}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}`}></style>
+  <style set:html={`html:root{${vars}}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}`}></style>
   <slot name="head" />
 </head>
 <body class={bodyClass}>
