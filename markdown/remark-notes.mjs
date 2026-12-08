@@ -1,7 +1,7 @@
 // Typora-flavoured Markdown, made to work on the web:
 // - links to other notes (`../Defects/Gauging.md#Some-Heading`) become site URLs (`/Defects+Gauging#some-heading`)
 // - relative images (`_Gauging.assets/x.svg`, Markdown or <img>) point at the copied assets
-// - Typora's `[toc]` placeholder is dropped
+// - Typora's `[toc]` placeholder becomes <nav data-toc>, filled by rehype-toc.mjs
 import path from 'node:path';
 import { visit, SKIP } from 'unist-util-visit';
 
@@ -27,8 +27,8 @@ export default function remarkNotes({ contentRoot, assets = '/_notes' } = {}) {
     visit(tree, (node, index, parent) => {
       if (node.type === 'paragraph' && node.children?.length === 1 && node.children[0].type === 'text'
           && /^\s*\[toc\]\s*$/i.test(node.children[0].value) && parent) {
-        parent.children.splice(index, 1);
-        return [SKIP, index];
+        parent.children[index] = { type: 'toc', data: { hName: 'nav', hProperties: { className: ['note-toc'], dataToc: '', ariaLabel: 'In this note' } } };
+        return SKIP;
       }
       if (node.type === 'image') node.url = asset(node.url);
       else if (node.type === 'link') node.url = link(node.url);

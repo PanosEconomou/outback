@@ -13,6 +13,7 @@ import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import remarkNotes from './markdown/remark-notes.mjs';
 import rehypeMathjax from './markdown/rehype-mathjax.mjs';
+import rehypeToc from './markdown/rehype-toc.mjs';
 import remarkStatements from './markdown/remark-statements.mjs';
 
 const ASSET = /\.(png|jpe?g|gif|svg|webp|avif|pdf|mp4|webm)$/i;
@@ -60,7 +61,7 @@ export default function outback(opts = {}) {
             processor: unified({
               smartypants: false,
               remarkPlugins: [remarkMath, [remarkNotes, { contentRoot, assets: '/' + o.assets }], remarkStatements],
-              rehypePlugins: [[rehypeMathjax, o.math]],
+              rehypePlugins: [[rehypeMathjax, o.math], rehypeToc],
             }),
           },
           vite: { server: { fs: { allow: [contentRoot, root] } } },
