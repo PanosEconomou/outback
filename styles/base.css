@@ -149,17 +149,22 @@ kbd {
   font: 400 14.5px/1.55 var(--font-mono);
 }
 .note code { font-family: var(--font-mono); font-size: .88em; }
-.note table { display: block; overflow-x: auto; border-collapse: collapse; margin-block: 20px; font-size: 14.5px; }
-.note th { font-weight: 600; text-align: left; }
+/* a table is as wide as its content, centred, and scrolls sideways past the wide lane */
+.note table { display: block; width: fit-content; overflow-x: auto; border-collapse: collapse; margin-block: 20px; font-size: 14.5px; }
+.note th { font-weight: 600; }
+.note th:not([align]) { text-align: left; }   /* GFM column alignment (:-:) arrives as align=""; let it win */
 .note td, .note th { padding: 4px 12px; border-bottom: 1px solid var(--line); }
 .note .seealso { margin-block-start: var(--space-8); padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: 14.5px; color: var(--mute); }
 .note .seealso a { color: var(--ink); }
 
 /* ---------- contents ---------- */
-.part { margin: 0; padding: 28px max(4vw, var(--gutter-min, 16px)) 0; font: 600 clamp(30px, 4vw, 40px)/1.1 var(--font-display); }
+/* one side padding for the book's bar, headings and columns, so they share left and right edges
+   and the whole block centres once the window is wider than page-max */
+:root { --book-pad: max(4vw, var(--gutter-min, 16px), calc((100vw - var(--page-max, 1400px)) / 2)); }
+.part { margin: 0; padding: 28px var(--book-pad) 0; font: 600 clamp(30px, 4vw, 40px)/1.1 var(--font-display); }
 .cols {
   columns: 3 300px; column-gap: var(--space-7); column-rule: 1px solid var(--line);
-  max-width: var(--page-max, 1400px); padding: 24px max(4vw, var(--gutter-min, 16px)) 40px;
+  padding: 24px var(--book-pad) 40px;
 }
 .chapter { margin-bottom: var(--space-6); }
 .ch { display: flex; align-items: baseline; gap: 0; margin: 0 0 8px; padding-top: 6px; break-inside: avoid-column; break-after: avoid; }
@@ -177,7 +182,9 @@ kbd {
 .row .lead, .term .lead { flex: 1 1 1.5em; min-width: 1em; border-bottom: 1.5px dotted var(--line); transform: translateY(-4px); }
 .row .loc { flex: none; max-width: 45%; font-size: 12.5px; color: var(--mute); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row.visit .t { font-style: italic; color: var(--mute); }
-.row.visit .loc { color: var(--accent); cursor: pointer; padding: 0 6px; border-radius: var(--radius-pill); }
+.row.visit .loc { color: var(--accent); cursor: pointer; padding: 0 6px; margin-inline-end: -6px; border-radius: var(--radius-pill); }
+/* no handle: the leader runs to the column's edge like the others */
+.row .loc:empty { display: none; }
 /* the current note */
 .row.here .t { color: var(--accent); font-weight: 600; }
 .row.here .num::before {
@@ -192,7 +199,7 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 /* ---------- index ---------- */
 .icols {
   columns: 4 230px; column-gap: 40px; column-rule: 1px solid var(--line);
-  max-width: var(--page-max, 1400px); padding: 20px max(4vw, var(--gutter-min, 16px)) 40px;
+  padding: 20px var(--book-pad) 40px;
 }
 .letter { margin: 6px 0 4px; font: 600 27px/1.1 var(--font-display); color: var(--accent); break-after: avoid; }
 .term {
@@ -204,7 +211,7 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 .term .w.named { font-style: italic; }
 .term .w svg { vertical-align: -.2em; }
 .term .locs { flex: none; max-width: 55%; font-size: 12.5px; color: var(--mute); text-align: right; font-variant-numeric: tabular-nums; }
-.term .locs a { padding: 0 3px; border-radius: var(--radius-pill); }
+.term .locs a { padding: 0 3px; margin: 0 -3px; border-radius: var(--radius-pill); }
 
 /* ---------- search + overlay ---------- */
 .book-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -225,7 +232,7 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 .book-overlay .top {
   position: sticky; top: 0; z-index: 2; background: var(--bg);
   display: flex; align-items: center; gap: var(--space-3);
-  height: var(--header-h, 64px); padding: 0 max(4vw, var(--gutter-min, 16px));
+  height: var(--header-h, 64px); padding: 0 var(--book-pad);
 }
 .book-overlay .top .close { margin-inline-start: auto; }
 .book-overlay .top .wm { font: 600 22px/1 var(--font-display); color: var(--ink); margin-inline-end: 8px; padding: 2px 8px; margin-inline-start: -8px; border-radius: var(--radius-pill); }
@@ -275,7 +282,7 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 .book > .top {
   position: sticky; top: 0; z-index: 2; background: var(--bg);
   display: flex; align-items: center; gap: var(--space-3);
-  height: var(--header-h); padding: 0 var(--gutter);
+  height: var(--header-h); padding: 0 var(--book-pad);
 }
 .book > .top .book-count { margin-inline-end: auto; }
 .book > .top .wm { font: 600 22px/1 var(--font-display); color: var(--ink); padding: 2px 8px; margin-inline: -8px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
