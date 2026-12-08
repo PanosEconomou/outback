@@ -1,0 +1,28 @@
+---
+// Keyboard help dialog + the keyboard/search behaviour (client/keys.js).
+---
+<div class="help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div>
+    <h3 id="helpTitle">Keys</h3>
+    <dl>
+      <div class="k">Anywhere</div>
+      <dt><kbd>/</kbd></dt><dd>Search notes and terms (fuzzy: “mtc” finds Modular Tensor Categories)</dd>
+      <dt><kbd>c</kbd> <kbd>i</kbd></dt><dd>Contents / index, opened at the note you are on</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Step back: leave search, clear it, close</dd>
+      <div class="k">Reading a note</div>
+      <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Scroll down / up</dd>
+      <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous section</dd>
+      <dt><kbd>g</kbd> <kbd>G</kbd></dt><dd>Top / bottom</dd>
+      <div class="k">In the contents and index</div>
+      <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next / previous entry</dd>
+      <dt><kbd>h</kbd> <kbd>l</kbd></dt><dd>Column to the left / right</dd>
+      <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous chapter or letter</dd>
+      <dt><kbd>g</kbd> <kbd>G</kbd></dt><dd>First / last entry</dd>
+      <dt><kbd>Enter</kbd></dt><dd>Open (an “also here” entry jumps to its home)</dd>
+    </dl>
+  </div>
+</div>
+<script>
+  import '../client/keys.js';
+</script>

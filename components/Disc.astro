@@ -1,0 +1,7 @@
+---
+// The only navigation chrome on a note page: a disc in the right margin on desktop,
+// a thumb-index tab on the screen edge on phones. Both open the contents overlay.
+interface Props { label: string }
+const { label } = Astro.props;
+---
+<button class="disc" type="button" data-open="contents" data-disc aria-label="Open contents and index"><span>{label}</span></button>

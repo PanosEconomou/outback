@@ -1,0 +1,99 @@
+---
+// The Notebook's front and back matter: numbered contents with "also here"
+// cross-listings, then an index of defined terms. Rendered at build time;
+// search and keyboard movement are added by Keys.
+import { mathPieces, subName } from '../content/book.mjs';
+import { texToSvg } from '../markdown/rehype-mathjax.mjs';
+
+interface Props {
+  /** The book from buildBook(). Leave it out to render an empty overlay that loads the book from `src` when opened. */
+  book?: ReturnType<typeof import('../content/book.mjs').buildBook>;
+  /** URL of the note being read, highlighted in the contents. */
+  current?: string | null;
+  overlay?: boolean;
+  /** Page the overlay loads its contents from (the home page renders the full book). */
+  src?: string;
+  math?: object;
+}
+const { book, current = null, overlay = false, src = '/', math = {} } = Astro.props;
+const shell = !book;
+
+const rows = shell ? [] : book.chapters.map((c) => {
+  const items = [];
+  let last = null;
+  for (const n of c.own) {
+    if (n.sub !== last) { last = n.sub; if (n.sub) items.push({ kind: 'sub', name: subName(n.sub) }); }
+    items.push({ kind: 'own', n });
+  }
+  if (c.visit.length) {
+    items.push({ kind: 'sub', name: 'Also here' });
+    for (const n of c.visit) items.push({ kind: 'visit', n });
+  }
+  return { c, items };
+});
+
+const letterOf = (k) => (/[a-z]/.test(k[0]) ? k[0].toUpperCase() : '#');
+const terms = shell ? [] : await Promise.all(book.terms.map(async (t) => ({
+  ...t,
+  letter: letterOf(t.key),
+  html: (await Promise.all(mathPieces(t.label).map(async (p) => p.math != null
+    ? await texToSvg(p.math, math)
+    : p.text.replace(/&/g, '&amp;').replace(/</g, '&lt;')))).join(''),
+  q: t.label.replace(/\$/g, ''),
+})));
+const letters = [...new Set(terms.map((t) => t.letter))];
+---
+<div class:list={['book', { 'book-overlay': overlay }]} id="book" data-ink-surface hidden={overlay} role={overlay ? 'dialog' : undefined} aria-modal={overlay ? 'true' : undefined} aria-label="Contents and index" data-src={shell ? src : undefined} data-current={current ?? undefined}>
+  <div class="top" data-ink-surface>
+    <a class="wm" href="/">Notebook</a>
+    <input class="search" id="q" type="search" placeholder="Search notes and terms" autocomplete="off" aria-label="Search notes and terms" />
+    <span class="book-count" id="count" aria-live="polite"></span>
+    {!overlay && <button class="pill index-btn" type="button" data-open="index">Index <kbd>i</kbd></button>}
+    <button class="pill icon help-btn" type="button" data-open="help" aria-label="Keyboard shortcuts">?</button>
+    {overlay && <button class="pill close" type="button" data-close>Close <kbd>Esc</kbd></button>}
+  </div>
+  {!shell && <div class="book-body">
+  <h2 class="part" id="contents">Contents</h2>
+  <div class="cols" id="toc">
+    {rows.map(({ c, items }) => (
+      <section class="chapter" data-chapter={c.n}>
+        <div class="ch"><span class="n">{c.n}</span><h3>{c.name}</h3></div>
+        {items.map((it) => it.kind === 'sub'
+          ? <div class="sub">{it.name}</div>
+          : it.kind === 'own'
+            ? <div class:list={['row', { here: it.n.url === current }]} id={`t-${it.n.num}`} data-q={`${it.n.title} ${it.n.handle}`}>
+                <span class="num">{it.n.num}</span>
+                <a class="t" href={it.n.url} aria-current={it.n.url === current ? 'page' : undefined}>{it.n.title}</a>
+                <span class="lead"></span>
+                <span class="loc">{it.n.showHandle ? it.n.handle : ''}</span>
+              </div>
+            : <div class="row visit" data-q={`${it.n.title} ${it.n.handle}`}>
+                <span class="num"></span>
+                <a class="t" href={it.n.url}>{it.n.title}</a>
+                <span class="lead"></span>
+                <span class="loc" data-jump={`t-${it.n.num}`} role="button" tabindex="-1">see {it.n.num}</span>
+              </div>
+        )}
+      </section>
+    ))}
+  </div>
+
+  <h2 class="part" id="index">Index</h2>
+  <div class="icols" id="idx">
+    {letters.map((L) => (
+      <>
+        <div class="letter" data-letter={L}>{L}</div>
+        {terms.filter((t) => t.letter === L).map((t) => (
+          <div class="term" data-letter={L} data-q={t.q}>
+            <span class:list={['w', { named: t.named }]} set:html={t.html} />
+            <span class="lead"></span>
+            <span class="locs">{t.locs.map((l, i) => (
+              <>{i > 0 && ', '}<a href={l.note.url} title={l.note.title + (l.heading && l.heading !== l.note.title ? ' — ' + l.heading : '')}>{l.note.num}</a></>
+            ))}</span>
+          </div>
+        ))}
+      </>
+    ))}
+  </div>
+</div>}
+</div>

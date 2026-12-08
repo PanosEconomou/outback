@@ -1,0 +1,51 @@
+---
+// Page shell: head, palette, keyboard help and the liquid cursor. There is no header:
+// note pages navigate with the Disc and the crumb, the home page with its own top bar.
+import '../styles/base.css';
+import Keys from './Keys.astro';
+import LiquidCursor from './LiquidCursor.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Colours: [light, dark] for each token. */
+  palette?: Record<string, [string, string]>;
+  fonts?: { href?: string; display?: string; text?: string };
+  cursor?: false | { wobble?: number; drag?: number; speed?: number };
+  bodyClass?: string;
+}
+const {
+  title, description = '', cursor = {}, bodyClass = '',
+  palette = {
+    bg: ['#fafafa', '#11171e'], card: ['#ffffff', '#18212a'], wash: ['#e3ebf4', '#1d2b38'],
+    line: ['#cfd9e2', '#2c3a48'], 'line-strong': ['#7f8d9d', '#5c6e82'],
+    ink: ['#1f2a34', '#e1ebf4'], mute: ['#5e6b78', '#8a9aaa'],
+    accent: ['#385c8a', '#92b9e2'], 'on-accent': ['#fafafa', '#11171e'],
+    scrim: ['rgba(250,250,250,.78)', 'rgba(17,23,30,.78)'],
+  },
+  fonts = {
+    href: 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap',
+  },
+} = Astro.props;
+const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l},${d})`).join(';')
+  + (fonts.display ? `;--font-display:${fonts.display}` : '') + (fonts.text ? `;--font-text:${fonts.text}` : '');
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{title}</title>
+  {description && <meta name="description" content={description} />}
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  {fonts.href && <link rel="stylesheet" href={fonts.href} />}
+  <style set:html={`:root{${vars}}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}`}></style>
+  <slot name="head" />
+</head>
+<body class={bodyClass}>
+  <slot />
+  <Keys />
+  {cursor !== false && <LiquidCursor {...cursor} />}
+</body>
+</html>
