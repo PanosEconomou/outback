@@ -2,6 +2,14 @@
 // Page shell: head, palette, keyboard help and the liquid cursor. There is no header:
 // note pages navigate with the Disc and the crumb, the home page with its own top bar.
 import '../styles/base.css';
+// fonts are served from the site itself (no Google request); the two latin files every page
+// needs are preloaded so text appears in its own face straight away
+import '@fontsource-variable/source-serif-4/opsz.css';
+import '@fontsource-variable/source-serif-4/opsz-italic.css';
+import '@fontsource-variable/playfair-display/wght.css';
+import '@fontsource-variable/playfair-display/wght-italic.css';
+import serifLatin from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url';
+import displayLatin from '@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url';
 import Keys from './Keys.astro';
 import LiquidCursor from './LiquidCursor.astro';
 
@@ -10,7 +18,10 @@ interface Props {
   description?: string;
   /** Colours: [light, dark] for each token. */
   palette?: Record<string, [string, string]>;
+  /** Extra font stylesheet (e.g. Google Fonts) and family names; outback serves Source Serif 4 and Playfair Display itself. */
   fonts?: { href?: string; display?: string; text?: string };
+  /** Link previews: an image path or URL (1200×630), and the page kind. */
+  preview?: { image?: string; type?: 'website' | 'article'; siteName?: string };
   cursor?: false | { wobble?: number; drag?: number; speed?: number };
   bodyClass?: string;
   /** Favicon: an SVG path in public/, plus an optional PNG for Apple devices. */
@@ -27,10 +38,13 @@ const {
     accent: ['#385c8a', '#92b9e2'], 'on-accent': ['#fafafa', '#11171e'],
     scrim: ['rgba(250,250,250,.78)', 'rgba(17,23,30,.78)'],
   },
-  fonts = {
-    href: 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap',
-  },
+  fonts = {},
+  preview = {},
 } = Astro.props;
+// absolute addresses for previews and the canonical link need `site` in astro.config
+// pages are linked without a trailing slash (/Defects+Gauging), so the canonical address is too
+const canonical = Astro.site ? new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site).href : null;
+const image = preview.image && Astro.site ? new URL(preview.image, Astro.site).href : preview.image;
 const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l},${d})`).join(';')
   + (fonts.display ? `;--font-display:${fonts.display}` : '') + (fonts.text ? `;--font-text:${fonts.text}` : '')
   + (measure.text ? `;--measure:${measure.text}` : '') + (measure.wide ? `;--measure-wide:${measure.wide}` : '');
@@ -42,8 +56,18 @@ const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>{title}</title>
   {description && <meta name="description" content={description} />}
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  {canonical && <link rel="canonical" href={canonical} />}
+  <meta property="og:title" content={title} />
+  {description && <meta property="og:description" content={description} />}
+  <meta property="og:type" content={preview.type || 'website'} />
+  {canonical && <meta property="og:url" content={canonical} />}
+  {preview.siteName && <meta property="og:site_name" content={preview.siteName} />}
+  {image && <meta property="og:image" content={image} />}
+  {image && <meta property="og:image:width" content="1200" />}
+  {image && <meta property="og:image:height" content="630" />}
+  <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+  <link rel="preload" href={serifLatin} as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href={displayLatin} as="font" type="font/woff2" crossorigin />
   {fonts.href && <link rel="stylesheet" href={fonts.href} />}
   <script is:inline>try{const t=localStorage.getItem('outback-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
   {icon.svg && <link rel="icon" href={icon.svg} type="image/svg+xml" />}

@@ -16,6 +16,7 @@ import rehypeMathjax from './markdown/rehype-mathjax.mjs';
 import rehypeToc from './markdown/rehype-toc.mjs';
 import remarkStatements from './markdown/remark-statements.mjs';
 import { checkLinks } from './build/check-links.mjs';
+import { writeSitemap } from './build/sitemap.mjs';
 
 const ASSET = /\.(png|jpe?g|gif|svg|webp|avif|pdf|mp4|webm)$/i;
 const SKIP = new Set(['node_modules', '.git', 'dist', '.astro', 'host', 'public']);
@@ -28,11 +29,13 @@ const SKIP = new Set(['node_modules', '.git', 'dist', '.astro', 'host', 'public'
  * @param {object} [opts.math]           MathJax options: { packages, macros, font: 'stix2' | 'newcm' }.
  */
 export default function outback(opts = {}) {
+  let siteUrl = null;
   const o = { content: '..', ignore: ['site'], assets: '_notes', math: {}, ...opts };
   return {
     name: 'outback',
     hooks: {
       'astro:config:setup': ({ config, updateConfig, logger }) => {
+        siteUrl = config.site || null;
         const root = fileURLToPath(config.root);
         const contentRoot = path.resolve(root, o.content);
         const publicDir = fileURLToPath(config.publicDir);
@@ -69,7 +72,12 @@ export default function outback(opts = {}) {
         });
       },
       'astro:build:done': ({ dir, logger }) => {
-        const broken = checkLinks(fileURLToPath(dir));
+        const out = fileURLToPath(dir);
+        if (siteUrl) {
+          const n = writeSitemap(out, siteUrl);
+          logger.info(`sitemap: ${n} pages`);
+        }
+        const broken = checkLinks(out);
         if (!broken.length) { logger.info('links: all internal links resolve'); return; }
         logger.warn(`links: ${broken.length} internal link(s) lead nowhere`);
         for (const [from, href, why] of broken) logger.warn(`  ${decodeURIComponent(from)} → ${href}  (${why})`);

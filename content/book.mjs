@@ -64,13 +64,16 @@ const plain = (s) => s.replace(/\$|\\[a-zA-Z]+|[{}]/g, '').replace(/^[^a-zA-Z0-9
  * @param {Record<string,string>} [opts.names]  Override chapter names by folder.
  * @param {number} [opts.alsoHere=2]  Links needed for a note to be listed in another chapter.
  */
+import { summarize } from './summary.mjs';
+export { summarize };
+
 export function buildBook(entries, { names = {}, alsoHere = 2 } = {}) {
   const notes = entries.map((e) => {
     const parts = e.id.split('/');
     return {
       id: e.id, url: noteUrl(e.id), title: noteTitle(e.id, e.body), handle: handleOf(e.id),
       dir: parts[0], chapter: chapterName(parts[0], names), sub: parts.length > 2 ? parts[1] : null,
-      body: e.body || '',
+      body: e.body || '', description: summarize(e.body || ''),
     };
   });
   for (const n of notes) n.showHandle = norm(n.handle) !== norm(n.title);

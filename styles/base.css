@@ -1,8 +1,8 @@
 /* outback base styles — the Notebook design system (Notebook › components/bundle.css), adapted.
    Colours come from the site through Layout's palette; everything else is defined here. */
 :root {
-  --font-display: "Playfair Display", Georgia, serif;
-  --font-text: "Source Serif 4", "Source Serif Pro", Georgia, serif;
+  --font-display: "Playfair Display Variable", "Playfair Display", Georgia, serif;
+  --font-text: "Source Serif 4 Variable", "Source Serif 4", "Source Serif Pro", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
@@ -141,8 +141,9 @@ kbd {
 .note figure { margin-block: var(--space-5); text-align: center; }
 .note img { display: block; max-width: 100%; height: auto; margin: var(--space-5) auto; }
 .note figcaption { font-size: 14.5px; line-height: 1.45; color: var(--mute); margin-top: -8px; }
-[data-theme="dark"] .note img[src$=".svg"] { filter: invert(1) hue-rotate(180deg); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .note img[src$=".svg"] { filter: invert(1) hue-rotate(180deg); } }
+/* in dark mode, line drawings (SVGs and mostly transparent PNGs) are inverted with their hues kept */
+[data-theme="dark"] .note :is(img[src$=".svg"], img[data-drawing]) { filter: invert(1) hue-rotate(180deg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .note :is(img[src$=".svg"], img[data-drawing]) { filter: invert(1) hue-rotate(180deg); } }
 .note pre {
   margin-block: 20px; padding: 12px 16px; overflow-x: auto;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md);
