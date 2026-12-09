@@ -221,6 +221,7 @@ document.addEventListener('keydown', (e) => {
   const act = {
     '/': () => { openBook(null, () => { Q?.focus(); Q?.select(); }); },
     '?': () => { help.hidden = false; },
+    d: () => toggleTheme(),
     c: () => openBook('contents'),
     i: () => openBook('index'),
     Escape: () => {
@@ -250,6 +251,21 @@ document.addEventListener('click', (e) => {
   if (j) { e.preventDefault(); jump(j.dataset.jump); }
 });
 help.addEventListener('click', (e) => { if (e.target === help) help.hidden = true; });
+
+// ---- other pages can ask for a search: dispatchEvent(new CustomEvent('outback:search', { detail: 'boson' }))
+addEventListener('outback:search', (e) => openBook(null, () => {
+  if (!Q) return;
+  Q.value = String(e.detail || ''); Q.dispatchEvent(new Event('input')); Q.focus();
+}));
+
+// ---- d: light / dark, remembered on this browser (Layout applies it before the first paint)
+function toggleTheme() {
+  const root = document.documentElement;
+  const now = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = now === 'dark' ? 'light' : 'dark';
+  root.dataset.theme = next;
+  try { localStorage.setItem('outback-theme', next); } catch {}
+}
 
 // ---- the phone edge tab thins while you read down, and comes back on the way up or when you stop
 if (disc) {

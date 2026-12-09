@@ -15,6 +15,7 @@ import remarkNotes from './markdown/remark-notes.mjs';
 import rehypeMathjax from './markdown/rehype-mathjax.mjs';
 import rehypeToc from './markdown/rehype-toc.mjs';
 import remarkStatements from './markdown/remark-statements.mjs';
+import { checkLinks } from './build/check-links.mjs';
 
 const ASSET = /\.(png|jpe?g|gif|svg|webp|avif|pdf|mp4|webm)$/i;
 const SKIP = new Set(['node_modules', '.git', 'dist', '.astro', 'host', 'public']);
@@ -66,6 +67,12 @@ export default function outback(opts = {}) {
           },
           vite: { server: { fs: { allow: [contentRoot, root] } } },
         });
+      },
+      'astro:build:done': ({ dir, logger }) => {
+        const broken = checkLinks(fileURLToPath(dir));
+        if (!broken.length) { logger.info('links: all internal links resolve'); return; }
+        logger.warn(`links: ${broken.length} internal link(s) lead nowhere`);
+        for (const [from, href, why] of broken) logger.warn(`  ${decodeURIComponent(from)} → ${href}  (${why})`);
       },
     },
   };

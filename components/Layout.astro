@@ -13,11 +13,13 @@ interface Props {
   fonts?: { href?: string; display?: string; text?: string };
   cursor?: false | { wobble?: number; drag?: number; speed?: number };
   bodyClass?: string;
+  /** Favicon: an SVG path in public/, plus an optional PNG for Apple devices. */
+  icon?: { svg?: string; png?: string };
   /** Reading widths: text column, and the wider lane for display math, figures and tables. */
   measure?: { text?: string; wide?: string };
 }
 const {
-  title, description = '', cursor = {}, bodyClass = '', measure = {},
+  title, description = '', cursor = {}, bodyClass = '', measure = {}, icon = {},
   palette = {
     bg: ['#fafafa', '#11171e'], card: ['#ffffff', '#18212a'], wash: ['#e3ebf4', '#1d2b38'],
     line: ['#cfd9e2', '#2c3a48'], 'line-strong': ['#7f8d9d', '#5c6e82'],
@@ -43,6 +45,9 @@ const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   {fonts.href && <link rel="stylesheet" href={fonts.href} />}
+  <script is:inline>try{const t=localStorage.getItem('outback-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+  {icon.svg && <link rel="icon" href={icon.svg} type="image/svg+xml" />}
+  {icon.png && <link rel="apple-touch-icon" href={icon.png} />}
   <style set:html={`html:root{${vars}}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}`}></style>
   <slot name="head" />
 </head>

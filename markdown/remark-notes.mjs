@@ -3,7 +3,11 @@
 // - relative images (`_Gauging.assets/x.svg`, Markdown or <img>) point at the copied assets
 // - Typora's `[toc]` placeholder becomes <nav data-toc>, filled by rehype-toc.mjs
 import path from 'node:path';
+import { slug } from 'github-slugger';
 import { visit, SKIP } from 'unist-util-visit';
+
+// Typora writes heading anchors with their punctuation (#free-theory-(intuition)); ids drop it
+const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 
 export const noteUrl = (id) => '/' + id.split('/').map(encodeURIComponent).join('+');
 
@@ -21,7 +25,7 @@ export default function remarkNotes({ contentRoot, assets = '/_notes' } = {}) {
       const [p, hash] = u.split('#');
       if (!/\.md$/i.test(p)) return asset(u);
       const id = rel(p).replace(/\.md$/i, '').split(path.sep).join('/');
-      return noteUrl(id) + (hash ? '#' + hash.toLowerCase() : '');
+      return noteUrl(id) + (hash ? '#' + slug(safeDecode(hash)) : '');
     };
 
     visit(tree, (node, index, parent) => {

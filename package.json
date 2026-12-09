@@ -1,6 +1,6 @@
 {
   "name": "outback",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Shared building blocks for Pano's sites: Markdown + MathJax pipeline, note loading, book-style contents and index, keyboard navigation, liquid cursor.",
   "type": "module",
   "license": "MIT",
@@ -18,7 +18,8 @@
     "content",
     "components",
     "client",
-    "styles"
+    "styles",
+    "build"
   ],
   "keywords": [
     "astro-component",
