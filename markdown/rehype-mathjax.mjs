@@ -27,7 +27,16 @@ import { MathJaxNewcmFont } from '@mathjax/mathjax-newcm-font/mjs/svg.js';
 import { MathJaxStix2Font } from '@mathjax/mathjax-stix2-font/mjs/svg.js';
 const FONTS = { newcm: MathJaxNewcmFont, stix2: MathJaxStix2Font };
 
-const DEFAULT_PACKAGES = ['base', 'ams', 'amscd', 'newcommand', 'configmacros', 'noerrors', 'noundefined', 'boldsymbol', 'mathtools', 'physics', 'cancel', 'color', 'textmacros'];
+// xy-pic (\xymatrix, \begin{xy}) through XyJax v4 (npm: xypic). It is written as a MathJax
+// component and finds MathJax's classes on the global MathJax._, so fill that from the same
+// modules this file uses, then load it; it registers the 'xypic' TeX package and SVG wrappers.
+import '@mathjax/src/components/mjs/core/lib/core.js';
+import '@mathjax/src/components/mjs/input/tex-base/lib/tex-base.js';
+import '@mathjax/src/components/mjs/output/svg/lib/svg.js';
+globalThis.MathJax._.components.loader ??= {};
+await import('xypic/build/xypic.js');
+
+const DEFAULT_PACKAGES = ['base', 'ams', 'amscd', 'newcommand', 'configmacros', 'noerrors', 'noundefined', 'boldsymbol', 'mathtools', 'physics', 'cancel', 'color', 'textmacros', 'xypic'];
 
 // Two engines: 'global' shares glyph shapes across a page (one <defs> per note, much smaller
 // pages); 'local' makes each formula self-contained (used for math inside index terms).
@@ -51,7 +60,13 @@ let queue = Promise.resolve();
 // the page doesn't need them, and they are about a third of the markup.
 const DROP = new Set(['dataMmlNode', 'dataC', 'dataLatex', 'dataLatexItem', 'dataSemanticType']);
 function slim(node) {
-  if (node.properties) for (const k of Object.keys(node.properties)) if (DROP.has(k)) delete node.properties[k];
+  const p = node.properties;
+  if (p) {
+    for (const k of Object.keys(p)) if (DROP.has(k)) delete p[k];
+    // XyJax draws in plain black; use the text colour so diagrams follow dark mode
+    if (p.stroke === 'black') p.stroke = 'currentColor';
+    if (p.fill === 'black') p.fill = 'currentColor';
+  }
   if (node.children) for (const c of node.children) slim(c);
 }
 
