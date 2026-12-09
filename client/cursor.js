@@ -57,20 +57,33 @@ export function startInk(svg) {
   let target = null, seen = !fine, size = 0, sizeTo = 0, press = 1, pressTo = 1;
   let rest = 1, restTo = 1;       // 1 = 14px drop, ~0.57 = 8px dot over prose, 0 = gone over text inputs
   let kbd = false;                // the blob is following the keyboard selection, not the pointer
-  const disc = document.querySelector('[data-disc]');
+  // round buttons pull the drop in and merge with it: the Notebook's disc, or anything marked data-pull
+  const PULLS = '[data-disc], [data-pull]';
+  const round = (el) => !!el?.matches?.(PULLS);
+  function nearestPull() {
+    let best = null;
+    for (const el of document.querySelectorAll(PULLS)) {
+      if (el.offsetWidth < 30) continue;   // the thin phone tab doesn't pull
+      const q = el.getBoundingClientRect(), dx = q.left + q.width / 2 - px, dy = q.top + q.height / 2 - py, d = Math.hypot(dx, dy);
+      if (!best || d < best.d) best = { el, q, dx, dy, d };
+    }
+    return best;
+  }
   const help = document.getElementById('help');
 
   const usable = (el) => {
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.width < 760 && r.height < 90 ? el : null;
+    // ordinary targets are small (links, rows); data-blob="wide" lets a big title be wrapped too
+    const wide = el.dataset?.blob === 'wide';
+    return r.width > 0 && r.width < (wide ? 1100 : 760) && r.height < (wide ? 180 : 90) ? el : null;
   };
   function setTarget(el) {
     if (target === el) return;
     target?.classList.remove('blob-on');
-    disc?.classList.remove('merged');
+    if (round(target)) target.classList.remove('merged');
     target = el;
-    if (el && el === disc) disc.classList.add('merged');
+    if (round(el)) el.classList.add('merged');
     else if (el) setTimeout(() => { if (target === el) el.classList.add('blob-on'); }, 80);
   }
   function restFor(el) {
@@ -85,10 +98,10 @@ export function startInk(svg) {
   function hit(under) {
     restTo = restFor(under);
     let el = usable(under?.closest?.(TARGETS));
-    // the disc pulls: once the drop's edge is within 12px of it, they merge
-    if (!el && disc && fine && disc.offsetWidth > 30) {
-      const r = disc.getBoundingClientRect(), d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
-      if (d - r.width / 2 - R < 12) el = disc;
+    // a round button pulls: once the drop's edge is within 12px of it, they merge
+    if (!el && fine) {
+      const n = nearestPull();
+      if (n && n.d - n.q.width / 2 - R < 12) el = n.el;
     }
     setTarget(el);
   }
@@ -136,18 +149,20 @@ export function startInk(svg) {
     press += (pressTo - press) * Math.min(1, dt * 18);
     let cx, cy, a, b, r;
     if (target && target.isConnected && target.getClientRects().length) {
-      const q = target.getBoundingClientRect(), round = target === disc, padX = round ? 2 : 6, padY = round ? 2 : 2;
-      a = q.width / 2 + padX; b = q.height / 2 + padY; r = b;
+      const q = target.getBoundingClientRect(), isRound = round(target);
+      // breathing room that grows with the target: a little for a row of text, more for a big title
+      const padX = isRound ? 2 : Math.min(18, Math.max(8, q.height * 0.45)), padY = isRound ? 2 : Math.min(10, Math.max(3, q.height * 0.18));
+      a = q.width / 2 + padX; b = q.height / 2 + padY; r = isRound ? b : Math.min(b, 28);   // tall targets get rounded corners, not a stadium
       const lean = kbd ? 0 : 1;
       cx = q.left + q.width / 2 + (px - (q.left + q.width / 2)) * 0.04 * lean;
       cy = q.top + q.height / 2 + (py - (q.top + q.height / 2)) * 0.1 * lean;
     } else {
       if (target) setTarget(null);
       const k = R * size * press * rest; a = b = r = Math.max(0.01, k); cx = px; cy = py;
-      // drawn toward the disc when it is near: target = pointer + k (disc - pointer), k = 0.3 (1 - d/120)^2
-      if (disc && fine && disc.offsetWidth > 30) {
-        const q = disc.getBoundingClientRect(), dx = q.left + q.width / 2 - px, dy = q.top + q.height / 2 - py, d = Math.hypot(dx, dy);
-        if (d < 120) { const kk = 0.3 * (1 - d / 120) ** 2; cx += kk * dx; cy += kk * dy; }
+      // drawn toward a round button when it is near: target = pointer + k (button - pointer), k = 0.3 (1 - d/120)^2
+      if (fine) {
+        const n = nearestPull();
+        if (n && n.d < 120) { const kk = 0.3 * (1 - n.d / 120) ** 2; cx += kk * n.dx; cy += kk * n.dy; }
       }
     }
     const speed = Math.hypot(mvx, mvy), f = target ? 0 : Math.min(1, speed / 1400);

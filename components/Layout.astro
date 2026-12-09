@@ -2,14 +2,7 @@
 // Page shell: head, palette, keyboard help and the liquid cursor. There is no header:
 // note pages navigate with the Disc and the crumb, the home page with its own top bar.
 import '../styles/base.css';
-// fonts are served from the site itself (no Google request); the two latin files every page
-// needs are preloaded so text appears in its own face straight away
-import '@fontsource-variable/source-serif-4/opsz.css';
-import '@fontsource-variable/source-serif-4/opsz-italic.css';
-import '@fontsource-variable/playfair-display/wght.css';
-import '@fontsource-variable/playfair-display/wght-italic.css';
-import serifLatin from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url';
-import displayLatin from '@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url';
+import NotebookFonts from './fonts/Notebook.astro';
 import Keys from './Keys.astro';
 import LiquidCursor from './LiquidCursor.astro';
 
@@ -18,8 +11,9 @@ interface Props {
   description?: string;
   /** Colours: [light, dark] for each token. */
   palette?: Record<string, [string, string]>;
-  /** Extra font stylesheet (e.g. Google Fonts) and family names; outback serves Source Serif 4 and Playfair Display itself. */
-  fonts?: { href?: string; display?: string; text?: string };
+  /** Font families for the tokens. With no `display`/`text`, outback serves the Notebook's own
+   *  (Playfair Display, Source Serif 4); a site with its own fonts loads them in the "head" slot. */
+  fonts?: { href?: string; display?: string; text?: string; mono?: string };
   /** Link previews: an image path or URL (1200×630), and the page kind. */
   preview?: { image?: string; type?: 'website' | 'article'; siteName?: string };
   cursor?: false | { wobble?: number; drag?: number; speed?: number };
@@ -47,6 +41,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'
 const image = preview.image && Astro.site ? new URL(preview.image, Astro.site).href : preview.image;
 const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l},${d})`).join(';')
   + (fonts.display ? `;--font-display:${fonts.display}` : '') + (fonts.text ? `;--font-text:${fonts.text}` : '')
+  + (fonts.mono ? `;--font-mono:${fonts.mono}` : '')
   + (measure.text ? `;--measure:${measure.text}` : '') + (measure.wide ? `;--measure-wide:${measure.wide}` : '');
 ---
 <!DOCTYPE html>
@@ -66,8 +61,7 @@ const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l
   {image && <meta property="og:image:width" content="1200" />}
   {image && <meta property="og:image:height" content="630" />}
   <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
-  <link rel="preload" href={serifLatin} as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href={displayLatin} as="font" type="font/woff2" crossorigin />
+  {!fonts.display && !fonts.text && <NotebookFonts />}
   {fonts.href && <link rel="stylesheet" href={fonts.href} />}
   <script is:inline>try{const t=localStorage.getItem('outback-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
   {icon.svg && <link rel="icon" href={icon.svg} type="image/svg+xml" />}

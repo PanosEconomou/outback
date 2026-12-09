@@ -229,8 +229,8 @@ document.addEventListener('keydown', (e) => {
       if (sel && !isOverlay) return select(null);
       closeBook() || select(null);
     },
-    j: () => (book_ ? step(1) : article && scrollNote(1)),
-    k: () => (book_ ? step(-1) : article && scrollNote(-1)),
+    j: () => (book_ ? step(1) : scrollNote(1)),
+    k: () => (book_ ? step(-1) : scrollNote(-1)),
     J: () => (book_ ? group(1) : article && sectionJump(1)),
     K: () => (book_ ? group(-1) : article && sectionJump(-1)),
     h: () => book_ && side(-1),
