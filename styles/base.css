@@ -280,7 +280,8 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 /* ---------- additions not in the bundle ---------- */
 [hidden] { display: none !important; }
 .note .crumb { margin-block: 24px 4px; }
-.qed-line { margin-block: -10px 16px; text-align: right; color: var(--mute); }
+.qed-line { margin-block: -10px 16px; text-align: right; color: var(--mute); line-height: 1.2; }
+.qed-line .qed { float: none; margin: 0; }   /* a float would give the line no height and hang into the next paragraph */
 .stmt .qed-line { margin-bottom: 14px; }
 .note > .mjx-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .note .stmt mjx-container[display="true"] { margin-block: 12px !important; }
