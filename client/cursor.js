@@ -81,21 +81,34 @@ export function startInk(svg) {
   }
   const snapTo = (x, y) => { for (const p of pts) { p.x = x; p.y = y; p.vx = p.vy = 0; } };
 
+  // what is under the pointer decides the blob's size and target
+  function hit(under) {
+    restTo = restFor(under);
+    let el = usable(under?.closest?.(TARGETS));
+    // the disc pulls: once the drop's edge is within 12px of it, they merge
+    if (!el && disc && fine && disc.offsetWidth > 30) {
+      const r = disc.getBoundingClientRect(), d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+      if (d - r.width / 2 - R < 12) el = disc;
+    }
+    setTarget(el);
+  }
+  // the page can move under a still pointer (scrolling, search filtering the lists): look again
+  let lastHit = 0;
+  function rehit() {
+    if (!seen || kbd) return;
+    lastHit = performance.now();
+    hit(document.elementFromPoint(px, py));
+  }
   addEventListener('pointermove', (e) => {
     px = e.clientX; py = e.clientY;
     if (e.pointerType === 'mouse') {
       if (!seen) { seen = true; ppx = px; ppy = py; snapTo(px, py); }
-      sizeTo = 1; kbd = false;
-      restTo = restFor(e.target);
-      let el = usable(e.target.closest?.(TARGETS));
-      // the disc pulls: once the drop's edge is within 12px of it, they merge
-      if (!el && disc && fine && disc.offsetWidth > 30) {
-        const r = disc.getBoundingClientRect(), d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
-        if (d - r.width / 2 - R < 12) el = disc;
-      }
-      setTarget(el);
+      sizeTo = 1; kbd = false; lastHit = performance.now();
+      hit(e.target);
     }
   }, { passive: true });
+  addEventListener('scroll', () => requestAnimationFrame(rehit), { passive: true, capture: true });
+  addEventListener('input', () => requestAnimationFrame(rehit), { capture: true });
   addEventListener('outback:select', (e) => {
     if (!fine) return;
     kbd = !!e.detail; setTarget(e.detail ? usable(e.detail) : null);
@@ -113,6 +126,7 @@ export function startInk(svg) {
   addEventListener('scroll', () => { if (!fine) { setTarget(null); sizeTo = 0; } }, { passive: true, capture: true });
 
   function step(dt) {
+    if (performance.now() - lastHit > 150) rehit();
     mvx += ((px - ppx) / dt - mvx) * Math.min(1, dt * 14);
     mvy += ((py - ppy) / dt - mvy) * Math.min(1, dt * 14);
     ppx = px; ppy = py;

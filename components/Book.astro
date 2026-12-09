@@ -6,6 +6,8 @@ import { mathPieces, subName } from '../content/book.mjs';
 import { texToSvg } from '../markdown/rehype-mathjax.mjs';
 
 interface Props {
+  /** Where note numbers sit in the contents: before the title, or after a dotted leader like page numbers. */
+  numbers?: 'left' | 'right';
   /** The book from buildBook(). Leave it out to render an empty overlay that loads the book from `src` when opened. */
   book?: ReturnType<typeof import('../content/book.mjs').buildBook>;
   /** URL of the note being read, highlighted in the contents. */
@@ -15,7 +17,7 @@ interface Props {
   src?: string;
   math?: object;
 }
-const { book, current = null, overlay = false, src = '/', math = {} } = Astro.props;
+const { book, current = null, overlay = false, src = '/', math = {}, numbers = 'left' } = Astro.props;
 const shell = !book;
 
 const rows = shell ? [] : book.chapters.map((c) => {
@@ -54,7 +56,7 @@ const letters = [...new Set(terms.map((t) => t.letter))];
   </div>
   {!shell && <div class="book-body">
   <h2 class="part" id="contents">Contents</h2>
-  <div class="cols" id="toc">
+  <div class:list={['cols', { 'nums-right': numbers === 'right' }]} id="toc">
     {rows.map(({ c, items }) => (
       <section class="chapter" data-chapter={c.n}>
         <div class="ch"><span class="n">{c.n}</span><h3>{c.name}</h3></div>
@@ -64,13 +66,12 @@ const letters = [...new Set(terms.map((t) => t.letter))];
             ? <div class:list={['row', { here: it.n.url === current }]} id={`t-${it.n.num}`} data-q={`${it.n.title} ${it.n.handle}`}>
                 <span class="num">{it.n.num}</span>
                 <a class="t" href={it.n.url} aria-current={it.n.url === current ? 'page' : undefined}>{it.n.title}</a>
-                <span class="lead"></span>
-                <span class="loc">{it.n.showHandle ? it.n.handle : ''}</span>
+                {numbers === 'right' && <span class="lead"></span>}
               </div>
             : <div class="row visit" data-q={`${it.n.title} ${it.n.handle}`}>
                 <span class="num"></span>
                 <a class="t" href={it.n.url}>{it.n.title}</a>
-                <span class="lead"></span>
+                {numbers === 'right' && <span class="lead"></span>}
                 <span class="loc" data-jump={`t-${it.n.num}`} role="button" tabindex="-1">see {it.n.num}</span>
               </div>
         )}
