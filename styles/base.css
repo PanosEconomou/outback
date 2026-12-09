@@ -286,7 +286,9 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 }
 .book > .top .book-count { margin-inline-end: auto; }
 .book > .top .wm { font: 600 22px/1 var(--font-display); color: var(--ink); padding: 2px 8px; margin-inline: -8px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
-.sheet .book > .top:not(.stuck) .wm { visibility: hidden; }
+/* on the home page the cover is the title: no wordmark, and the search starts at the columns' edge and fills the row */
+.sheet .book > .top .wm { display: none; }
+.sheet .book > .top .search { flex: 1; width: auto; }
 .book-overlay .top .close { margin-inline-start: 0; }
 @media (hover: none), (pointer: coarse) { .top .pill.help-btn { display: none; } }
 @media (max-width: 600px) { .book > .top .wm, .book > .top .index-btn { display: none; } .book > .top { gap: var(--space-2); } .book > .top .search { flex: 1; } }
