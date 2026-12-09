@@ -34,7 +34,7 @@ export function summarize(md = '', max = 160) {
       .replace(/<[^>]+>/g, '')
       .replace(/(\*\*|__|\*|_|`)/g, '')
       .replace(/\s+/g, ' ').replace(/\s+([,.;:!?)])/g, '$1').trim();
-    if (text.length < 40) continue;
+    if (text.length < 40 || /^[a-z]/.test(text)) continue;   // too short, or continuing a sentence cut by an equation
     if (text.length <= max) return text;
     const cut = text.slice(0, max - 1);
     return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:\s]+$/, '') + '…';
