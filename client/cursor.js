@@ -242,7 +242,7 @@ export function startInk(svg) {
   function setTarget(el) {
     if (target === el) return;
     target?.classList.remove('blob-on');
-    if (round(target)) target.classList.remove('merged');
+    target?.classList.remove('merged');   // (even if it has stopped being round meanwhile: the menu's mark does)
     target = el;
     if (round(el)) el.classList.add('merged');
     else if (el) setTimeout(() => { if (target === el) el.classList.add('blob-on'); }, 80);
@@ -485,7 +485,9 @@ export function startInk(svg) {
         if (moved) { l.svg.setAttribute('viewBox', `${s.left} ${s.top} ${s.width} ${s.height}`); l.svg.setAttribute('preserveAspectRatio', 'none'); l.vb = true; }
         else if (l.vb) { l.svg.removeAttribute('viewBox'); l.vb = false; }
         const kx = innerWidth / (s.width || 1), ky = innerHeight / (s.height || 1);
-        l.svg.style.clipPath = `inset(${Math.max(0, (r.top - s.top) * ky)}px ${Math.max(0, (s.right - r.right) * kx)}px ${Math.max(0, (s.bottom - r.bottom) * ky)}px ${Math.max(0, (r.left - s.left) * kx)}px)`;
+        // (a pixel past the surface's edge: where the drop crosses it, the surface's antialiased edge
+        // and the clip's would otherwise both let the paper through, a light hairline)
+        l.svg.style.clipPath = `inset(${Math.max(0, (r.top - s.top) * ky - 1)}px ${Math.max(0, (s.right - r.right) * kx - 1)}px ${Math.max(0, (s.bottom - r.bottom) * ky - 1)}px ${Math.max(0, (r.left - s.left) * kx - 1)}px)`;
       }
       l.drop.setAttribute('d', d);
       if (pd || l.pool.getAttribute('d')) { l.pool.setAttribute('d', pd); l.clip.setAttribute('d', pd); l.inn.setAttribute('d', pd ? d : ''); }
