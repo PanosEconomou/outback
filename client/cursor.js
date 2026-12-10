@@ -78,7 +78,8 @@ export function startInk(svg) {
   const pts = Array.from({ length: N }, (_, i) => ({ x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, s: i / N, tx: 0, ty: 0, k: 0, c: 0 }));
   let px = innerWidth / 2, py = innerHeight / 2, ppx = px, ppy = py, mvx = 0, mvy = 0, fvx = 0, fvy = 0, FVR = 60;
   let target = null, seen = !fine, size = 0, sizeTo = 0, press = 1, pressTo = 1, pressV = 0, pressAt = 0;
-  let go = 0, goTo = 0, goV = 0, goX = 0, goY = 0;   // the drop as a button over a [data-go] card (0…1), and where
+  let go = 0, goTo = 0, goV = 0, goX = 0, goY = 0;
+  let beam = 0, beamKeep = false, lean = 0, beamT = 0, beamNow = false, bm = 0, bmV = 0, bmH = 14;   // over selectable text: an ink I-beam this tall (px), kept while selecting; its lean   // the drop as a button over a [data-go] card (0…1), and where
   let rest = 1, restTo = 1;       // 1 = 14px drop, ~0.57 = 8px dot over prose, 0 = gone over text inputs
   let kbd = false;                // the blob is following the keyboard selection, not the pointer
   // round buttons pull the drop in and merge with it: the Notebook's disc, or anything marked data-pull
@@ -257,6 +258,24 @@ export function startInk(svg) {
     if (round(el)) el.classList.add('merged');
     else if (el) setTimeout(() => { if (target === el) el.classList.add('blob-on'); }, 80);
   }
+  // the height of the character under (x, y), if it is selectable text (not a link, title or field)
+  const NOBEAM = 'input, textarea, select, [contenteditable], svg, mjx-container, .ink, [data-go]';
+  function textAt(x, y, under) {
+    if (!under?.closest || under.closest(TARGETS) || under.closest(LURES) || under.closest(NOBEAM)) return 0;
+    let node, off;
+    if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); node = c?.offsetNode; off = c?.offset; }
+    else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); node = r?.startContainer; off = r?.startOffset; }
+    if (!node || node.nodeType !== 3 || !node.length) return 0;
+    if (getComputedStyle(node.parentElement).userSelect === 'none') return 0;
+    const rg = document.createRange();
+    for (const o of [off, off - 1]) {
+      if (o < 0 || o >= node.length) continue;
+      rg.setStart(node, o); rg.setEnd(node, o + 1);
+      const q = rg.getBoundingClientRect();
+      if (q.width && x >= q.left - 3 && x <= q.right + 3 && y >= q.top - 1 && y <= q.bottom + 1) return q.height;
+    }
+    return 0;
+  }
   function restFor(el) {
     if (!el?.closest) return 1;
     if (el.closest('input, textarea, select, [contenteditable]')) return 0;
@@ -274,6 +293,11 @@ export function startInk(svg) {
     goTo = under?.closest?.('[data-go]') ? 1 : 0;
     if (goTo) restTo = 1;
     el = usable(el?.matches(LURES) ? null : el);
+    // over a character of selectable text, the drop draws in to an I-beam as tall as the line
+    const bh = fine && !el && !goTo ? textAt(px, py, under) : 0;
+    // (the gap between two lines is no reason to flicker back to a drop: it waits a moment first)
+    if (bh) { beam = Math.max(12, Math.min(44, bh * 0.92)); beamT = performance.now(); }
+    else if (!beamKeep && (el || goTo || !under?.closest?.('p, li, blockquote, dd, td, figcaption') || performance.now() - beamT > 160)) beam = 0;
     // a round button pulls: once the drop's edge is within 12px of it, they merge
     if (!el && fine) {
       const n = nearestPull();
@@ -309,9 +333,11 @@ export function startInk(svg) {
   });
   addEventListener('pointerdown', (e) => {
     px = e.clientX; py = e.clientY; pressTo = 0.8; pressAt = performance.now();   // squeezed while held (and at least a moment)
+    beamKeep = beam > 0 && e.pointerType === 'mouse';   // pressed on text: selecting, the beam stays to the end
     if (e.pointerType !== 'mouse') { ppx = px; ppy = py; snapTo(px, py); size = 0.2; sizeTo = 1; setTarget(usable(e.target.closest?.(TARGETS))); }
   });
   addEventListener('pointerup', (e) => {
+    if (beamKeep) { beamKeep = false; requestAnimationFrame(rehit); }
     setTimeout(() => { pressTo = 1; }, Math.max(0, 90 - (performance.now() - pressAt)));   // and let go it springs back past round
     if (e.pointerType !== 'mouse') setTimeout(() => { setTarget(null); sizeTo = 0; }, 450);
   });
@@ -391,8 +417,21 @@ export function startInk(svg) {
         if (n && n.d < 120) { const kk = 0.3 * (1 - n.d / 120) ** 2; cx += kk * n.dx; cy += kk * n.dy; }
       }
     }
+    // the I-beam: a thin capsule on the pointer, leaning a little the way it moves, like a nib
+    // it morphs on a quick spring (≈90 ms, a touch of overshoot) from the drop's own size, and back
+    const wantBeam = !target && !kbd && beam > 0;
+    if (beam > 0) bmH = beam;
+    bmV += (((wantBeam ? 1 : 0) - bm) * 1500 - bmV * 62) * dt; bm += bmV * dt;
+    if (target || kbd) { bm = 0; bmV = 0; }
+    const isBeam = bm > 0.02 || wantBeam, m = Math.max(0, Math.min(1.08, bm));
+    beamNow = isBeam;
+    lean += ((wantBeam ? Math.max(-0.3, Math.min(0.3, fvx / 1600)) : 0) - lean) * Math.min(1, dt * 28);
+    if (isBeam) {
+      const w = 1.1 * press, h = bmH / 2 * (0.85 + 0.15 * press), d = a;
+      a = Math.max(0.6, d + (w - d) * m); b = Math.max(0.6, d + (h - d) * m); r = Math.min(a, b); cx = px; cy = py;
+    }
     // the fluid drop (client/sessile.js): free of targets, and turned on here
-    if (!target && !kbd && !reduce && (LQ.fluid === 'everywhere' || (LQ.fluid === 'titles' && lure > 0.02))) {
+    if (!target && !isBeam && !kbd && !reduce && (LQ.fluid === 'everywhere' || (LQ.fluid === 'titles' && lure > 0.02))) {
       // near titles only, the size eases in with nearness (a sudden jump would have to inflate at once)
       const sz = LQ.fluid === 'titles' ? 1 + (LQ.fSize - 1) * lure : LQ.fSize;
       const gw = 1 - Math.min(1, Math.max(0, go));   // as a button it neither grows near titles nor spreads onto them
@@ -426,9 +465,9 @@ export function startInk(svg) {
       return;
     }
     if (fluidNow) { scaleAbout(fScale, fcx, fcy); fScale = 1; fluidT = null; resample(fpts, pts); renumber(pts); fluidNow = false; }   // the shape-holding model takes over again
-    const runny = target ? 0 : lure;
+    const runny = target || isBeam ? 0 : lure;
     clock += dt;
-    const speed = Math.hypot(mvx, mvy), f = target ? 0 : Math.min(1, speed / (1400 - 400 * runny));
+    const speed = Math.hypot(mvx, mvy), f = target || isBeam ? 0 : Math.min(1, speed / (1400 - 400 * runny));
     const ux = speed ? mvx / speed : 0, uy = speed ? mvy / speed : 0;
     const zeta = 1.05 - 0.8 * P.wobble, k0 = 720 * P.speed * P.speed, drag = P.drag;
     // the liquid model: centre spring kc (fast, damping 0.75), shape spring ks (soft, damping 0.5)
@@ -452,6 +491,7 @@ export function startInk(svg) {
         ox = p2 * ux_ - q2 * uy_; oy = p2 * uy_ + q2 * ux_;
       }
       if (eH) { ox *= 1 + eH; oy /= Math.sqrt(1 + eH); }   // lines of text run sideways
+      if (isBeam && lean) { const c = Math.cos(lean), s = Math.sin(lean), x0 = ox; ox = x0 * c - oy * s; oy = x0 * s + oy * c; }
       p.tx = cx + ox; p.ty = cy + oy; p.ox = ox; p.oy = oy;
       const ol = Math.hypot(ox, oy) || 1, cos = (ox * ux + oy * uy) / ol;
       p.cos = cos;
@@ -497,9 +537,10 @@ export function startInk(svg) {
     else for (let i = 0; i < sub; i++) step(dt / sub);
     const shown = !fluidNow ? pts : fScale < 0.999 ? fpts.map((p) => ({ x: fcx + (p.x - fcx) * fScale, y: fcy + (p.y - fcy) * fScale })) : fpts;
     const ga = target || size < 0.02 ? 0 : Math.max(0, go) * press;   // the arrow, scaled in with the swell (and the click)
-    if (ga > 0.02 || topOn) {
-      topOn = ga > 0.02;
-      top.style.opacity = topOn ? Math.min(1, Math.max(0, go) * 1.6).toFixed(3) : '0';
+    // (the I-beam is drawn on top too, over the letters, as a text cursor is)
+    if (ga > 0.02 || beamNow || topOn) {
+      topOn = ga > 0.02 || beamNow;
+      top.style.opacity = !topOn ? '0' : beamNow ? Math.min(1, Math.max(0, bm) * 1.5).toFixed(3) : Math.min(1, Math.max(0, go) * 1.6).toFixed(3);
       topDrop.setAttribute('d', topOn ? pathData(shown) : '');
       topArrow.setAttribute('transform', topOn ? `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${ga.toFixed(3)})` : 'scale(0)');
     }

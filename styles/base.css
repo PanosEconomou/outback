@@ -266,6 +266,7 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 .ink { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: -1; }
 .ink path { fill: var(--accent); }
 .ink .ink-in { fill: var(--on-accent); }
+html.ink-cursor ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }   /* selecting is inking too */
 .ink-top { z-index: 40; opacity: 0; }   /* the drop as a button (data-go), above the page */
 .ink .ink-arrow { fill: none; stroke: var(--on-accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }   /* the drop, where it is inside a pool of ink */
 [data-ink-surface] { isolation: isolate; }
