@@ -1,10 +1,11 @@
 ---
 // The liquid cursor: a soft drop of ink that trails, wobbles and spreads into
 // links and pills. Settings are the ones picked on the prototype.
-interface Props { wobble?: number; drag?: number; speed?: number }
-const { wobble = 0.75, drag = 0.55, speed = 2 } = Astro.props;
+// liquid: the numbers of the liquid near titles (see LQ in client/cursor.js), any of them
+interface Props { wobble?: number; drag?: number; speed?: number; liquid?: Record<string, number | string> }
+const { wobble = 0.75, drag = 0.55, speed = 2, liquid } = Astro.props;
 ---
-<svg class="ink" aria-hidden="true" data-ink data-wobble={wobble} data-drag={drag} data-speed={speed}><path /></svg>
+<svg class="ink" aria-hidden="true" data-ink data-wobble={wobble} data-drag={drag} data-speed={speed} data-liquid={liquid ? JSON.stringify(liquid) : undefined}><path /></svg>
 <script>
   import { startInk } from '../client/cursor.js';
   startInk(document.querySelector('[data-ink]'));

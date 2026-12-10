@@ -10,6 +10,8 @@
 // a fresh drop forms at the pointer and is drawn in the on-accent colour wherever it is inside the
 // pool. outback:pool with no detail drains it back into `from`; outback:pool-gone says it is done.
 
+import { respace, renumber, seed, area } from './fluid.js';
+import { sessileStep } from './sessile.js';
 const N = 48, R = 7;           // resting drop: a 14px disc
 const TARGETS = 'a[href], button, [data-jump], [data-blob]';   // [data-lure] titles attract without being wrapped (below)
 
@@ -66,7 +68,7 @@ export function startInk(svg) {
   addEventListener('outback:surface', () => { setTarget(null); });
 
   const pts = Array.from({ length: N }, (_, i) => ({ x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, s: i / N, tx: 0, ty: 0, k: 0, c: 0 }));
-  let px = innerWidth / 2, py = innerHeight / 2, ppx = px, ppy = py, mvx = 0, mvy = 0;
+  let px = innerWidth / 2, py = innerHeight / 2, ppx = px, ppy = py, mvx = 0, mvy = 0, fvx = 0, fvy = 0, FVR = 60;
   let target = null, seen = !fine, size = 0, sizeTo = 0, press = 1, pressTo = 1;
   let rest = 1, restTo = 1;       // 1 = 14px drop, ~0.57 = 8px dot over prose, 0 = gone over text inputs
   let kbd = false;                // the blob is following the keyboard selection, not the pointer
@@ -87,20 +89,100 @@ export function startInk(svg) {
   // the pointer, and the shape about it, on a soft, lightly damped spring. Moving, the front is
   // pulled harder than the back, so it stretches into a tail; stopping, it flows back round. It is
   // also drawn a few pixels toward the title
-  const LURES = '[data-lure]', LURE_D = 70;
+  const LURES = '[data-lure]';
+  // Every number of the liquid, in one place. A site sets its own through the component's `liquid`
+  // prop (data-liquid); a tuner can change them live with outback:tune { …some of them }.
+  // With align, reach and hug at 0 it is the ink puddle; raised, it behaves more like a ferrofluid.
+  const LQ = {
+    range: 70,        // px from a title where the liquid starts
+    pull: 0.14,       // how far the centre is drawn toward the title (fraction of the distance, up to 40px)
+    align: 0,         // stretched along the line to the title, like a ferrofluid in a field
+    reach: 0,         // the near side drawn out toward the title (rounded, never a spike)
+    hug: 0,           // on the title, it spreads along the line of text
+    grow: 0.3,        // bigger near a title
+    spread: 0.45,     // and bigger still, resting
+    settle: 0.9,      // how quickly it spreads once resting (1/s)
+    tension: 0.25,    // surface tension: smooths the outline
+    lobes: 1,         // how uneven the edge is
+    lobeSpeed: 1,     // how fast the lobes drift
+    follow: 1.5,      // stiffness of the centre's spring (×): higher keeps up better
+    followDamp: 0.75, // its damping ratio: under 1 it overshoots a little
+    shape: 0.42,      // stiffness of the shape about the centre (×): lower deforms more
+    viscosity: 0.5,   // the shape's damping ratio: lower sloshes longer
+    tail: 0.7,        // moving, the back holds its shape less: a tail
+    front: 0.3,       // moving, the front is pulled harder than the back
+    // The fluid (client/sessile.js): a drop of water on glass, seen from above. What you see is
+    // where it touches the glass; its edge moves by the angle the water meets the glass at. The
+    // pointer carries it; faster than its back can let go, it draws out a tail, which surface
+    // tension takes back in. 'off' keeps the shape-holding drop above; 'titles' turns it fluid near
+    // titles; 'everywhere' always.
+    fluid: 'off',
+    fMobility: 600,   // how fast the edge moves for a given angle: higher is runnier, tails only at high speed
+    fHysteresis: 0.2, // the gap between the angles where the edge advances and recedes: higher is stickier glass
+    fHold: 35,        // how firmly the pointer holds the drop (1/s): lower lets it lag and catch up
+    fSmooth: 0.2,     // smooths the edge's small ripples
+    fLine: 1600,      // line tension: sharp tips (a tail's) pull back and round off; the drop's own outline is untouched
+    fWet: 0.67,       // titles are glass that wets better (lower angles): the drop spreads onto them
+    fGrow: 1.35,      // bigger near a title
+    fThick: 0.75,     // moving fast (off the titles), it may swell sideways to at most this × its resting width
+    fTail: 3.8,       // and its tail reach at most this many resting radii behind it
+    fSize: 1,         // the fluid drop's size (×)
+  };
+  try { Object.assign(LQ, JSON.parse(svg.dataset.liquid || '{}')); } catch {}
+  addEventListener('outback:tune', (e) => Object.assign(LQ, e.detail || {}));
+  let lures = [];   // every title in range, for the fluid: { q, d, el }
+  // the boxes of a title's lines of text (a heading's own box spans the column; its text does not),
+  // measured once a frame
+  const lineCache = new WeakMap();
+  let lineFrame = 0;
+  function lineBoxes(el) {
+    const c = lineCache.get(el);
+    if (c && c.f === lineFrame) return c.r;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = [...range.getClientRects()].filter((q) => q.width > 1 && q.height > 1).map((q) => ({ l: q.left, t: q.top, r: q.right, b: q.bottom }));
+    lineCache.set(el, { f: lineFrame, r });
+    return r;
+  }
   function nearestLure() {
-    let best = null;
+    let best = null; lures = [];
     for (const el of document.querySelectorAll(LURES)) {
       const q = el.getBoundingClientRect();
-      if (!q.width || q.bottom < -LURE_D || q.top > innerHeight + LURE_D) continue;
+      if (!q.width || q.bottom < -LQ.range || q.top > innerHeight + LQ.range) continue;
       const nx = Math.max(q.left, Math.min(px, q.right)), ny = Math.max(q.top, Math.min(py, q.bottom));
       const dx = nx - px, dy = ny - py, d = Math.hypot(dx, dy);
-      if (!best || d < best.d) best = { dx, dy, d };
+      if (!best || d < best.d) best = { dx, dy, d, q };
+      if (d < LQ.range) lures.push({ q, d, el });
     }
     return best;
   }
+  let lastL = null, fluidNow = false;        // the nearest title last step; whether the drop is fluid now
+  // A fluid drop smaller than FMIN (appearing, over prose, fading out) is simulated at FMIN and drawn
+  // scaled down about the pointer: a tiny drop's edge is too stiff to step stably, and growing one
+  // from a speck tangles it
+  const FMIN = 5;
+  let fScale = 1, fcx = 0, fcy = 0, fluidT = null;   // fluidT: where the pointer's target was last frame
+  // The fluid drop has its own, coarser outline (FN points: its field solve costs FN³), taken from
+  // the shape-holding drop's when it takes over and handed back when it lets go
+  const FN = 32, fpts = Array.from({ length: FN }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
+  const scaleAbout = (s, x, y) => { for (const p of fpts) { p.x = x + (p.x - x) * s; p.y = y + (p.y - y) * s; } };
+  // the outline src, resampled evenly along its length into dst
+  function resample(src, dst) {
+    const n = src.length, cum = [0];
+    for (let i = 0; i < n; i++) { const a = src[i], b = src[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b.x - a.x, b.y - a.y)); }
+    const L = cum[n] || 1;
+    let j = 0;
+    for (let k = 0; k < dst.length; k++) {
+      const s = (L * k) / dst.length;
+      while (j < n - 1 && cum[j + 1] < s) j++;
+      const a = src[j], b = src[(j + 1) % n], seg = cum[j + 1] - cum[j], u = seg > 1e-9 ? (s - cum[j]) / seg : 0;
+      const q = dst[k];
+      q.x = a.x + (b.x - a.x) * u; q.y = a.y + (b.y - a.y) * u; q.vx = (a.vx || 0) + ((b.vx || 0) - (a.vx || 0)) * u; q.vy = (a.vy || 0) + ((b.vy || 0) - (a.vy || 0)) * u;
+    }
+  }
   let lure = 0, lux = 0, luy = 0, lud = 0;   // smoothed: how runny (0..1), which way the title is, how far
   let still = 0, clock = 0;                  // how long the pointer has rested (0..1, slow up, fast down)
+  let onT = 0;                               // on the title itself (0..1)
   const help = document.getElementById('help');
 
   // ---- the pool ----
@@ -251,6 +333,9 @@ export function startInk(svg) {
     if (performance.now() - lastHit > 150) rehit();
     mvx += ((px - ppx) / dt - mvx) * Math.min(1, dt * 14);
     mvy += ((py - ppy) / dt - mvy) * Math.min(1, dt * 14);
+    // the fluid's feed-forward wants the pointer's velocity now: a slow average keeps pushing the drop
+    // on after the pointer stops, past it, and it creeps back
+    fvx += ((px - ppx) / dt - fvx) * Math.min(1, dt * FVR); fvy += ((py - ppy) / dt - fvy) * Math.min(1, dt * FVR);
     ppx = px; ppy = py;
     const helpOpen = help && !help.hidden;
     size += ((helpOpen ? 0 : sizeTo) - size) * Math.min(1, dt * 10);
@@ -268,37 +353,82 @@ export function startInk(svg) {
     } else {
       if (target) setTarget(null);
       const L = fine && !kbd ? nearestLure() : null;
-      const near = L && L.d < LURE_D ? 1 - L.d / LURE_D : 0, t = near * near * (3 - 2 * near);
+      lastL = L;
+      const near = L && L.d < LQ.range ? 1 - L.d / LQ.range : 0, t = near * near * (3 - 2 * near);
+      onT += ((L && L.d < 4 ? 1 : 0) - onT) * Math.min(1, dt * 6);
       lure += (t - lure) * Math.min(1, dt * 5);
       if (L && L.d > 1) { lux += (L.dx / L.d - lux) * Math.min(1, dt * 8); luy += (L.dy / L.d - luy) * Math.min(1, dt * 8); }
       lud += ((L ? Math.min(L.d, 40) : 0) - lud) * Math.min(1, dt * 8);
       // a puddle: at rest it slowly spreads out, moving it gathers itself up
-      const k = R * size * press * rest * (1 + lure * (0.3 + 0.45 * still)); a = b = r = Math.max(0.01, k); cx = px; cy = py;
-      // the slight pull: at most ~5px, strongest a little way out, nothing once on the title
-      if (lure > 0.01) { const s = 0.14 * lure * lud; cx += lux * s; cy += luy * s; }
+      const k = R * size * press * rest * (1 + lure * (LQ.grow + LQ.spread * still)); a = b = r = Math.max(0.01, k); cx = px; cy = py;
+      // the pull: strongest a little way out, nothing once on the title
+      if (lure > 0.01 && LQ.fluid === 'off') { const s = LQ.pull * lure * lud; cx += lux * s; cy += luy * s; }
       // drawn toward a round button when it is near: target = pointer + k (button - pointer), k = 0.3 (1 - d/120)^2
       if (fine) {
         const n = nearestPull();
         if (n && n.d < 120) { const kk = 0.3 * (1 - n.d / 120) ** 2; cx += kk * n.dx; cy += kk * n.dy; }
       }
     }
+    // the fluid drop (client/sessile.js): free of targets, and turned on here
+    if (!target && !kbd && !reduce && (LQ.fluid === 'everywhere' || (LQ.fluid === 'titles' && lure > 0.02))) {
+      // near titles only, the size eases in with nearness (a sudden jump would have to inflate at once)
+      const sz = LQ.fluid === 'titles' ? 1 + (LQ.fSize - 1) * lure : LQ.fSize;
+      const rr = R * sz * size * press * rest * (1 + lure * LQ.fGrow), rs = Math.max(rr, FMIN);
+      fScale = rr / rs; fcx = cx; fcy = cy;
+      if (!fluidNow) { fluidNow = true; resample(pts, fpts); fpts.e = fpts.va = fpts.still = fpts.age = fpts.I0 = undefined; if (fScale > 0.05) scaleAbout(1 / fScale, cx, cy); respace(fpts); }
+      // a jump (back into the window, a new page) starts a new drop where the pointer is
+      let gx = 0, gy = 0;
+      for (const p of fpts) { gx += p.x / FN; gy += p.y / FN; }
+      if (Math.abs(area(fpts)) < 0.3 * rs * rs || Math.hypot(gx - cx, gy - cy) > 12 * rs + 40) { seed(fpts, cx, cy, rs); fluidT = null; }
+      // every title in range is better-wetting glass, weighted by how near the pointer is: moving
+      // between rows, one fades as the next comes in
+      const titles = lures.map(({ d, el }) => {
+        const u = 1 - d / LQ.range;
+        return { rects: lineBoxes(el), w: u * u * (3 - 2 * u) };
+      });
+      // its volume is the one whose angle is 1 at radius rr; the edge's law is stiff, so small steps
+      const F = { V: Math.PI * rs ** 3 / 4, px: cx, py: cy, pvx: fvx, pvy: fvy, k: LQ.fMobility, hyst: LQ.fHysteresis,
+        follow: LQ.fHold, smooth: LQ.fSmooth, line: LQ.fLine, wet: LQ.fWet, thick: LQ.fThick, tail: LQ.fTail, titles, reuse: 3 };
+      // its time keeps up with the clock down to 20 frames a second (a longer frame takes more small
+      // steps, not a slower drop)
+      const fdt = fluidFrame === lineFrame ? 0 : Math.min(0.05, frameDt);   // (once a frame)
+      fluidFrame = lineFrame;
+      const n = fdt ? Math.max(1, Math.ceil(fdt * 960 * Math.max(1, LQ.fMobility / 1200))) : 0;   // runnier is stiffer
+      // the pointer moved once this frame; inside it, its target slides there evenly, as the drop's own
+      // small steps would see it (a target that jumps at once makes the drop overshoot it)
+      if (!fluidT) fluidT = { x: cx, y: cy };
+      const ax = fluidT.x, ay = fluidT.y;
+      for (let i = 0; i < n; i++) { F.px = ax + (cx - ax) * (i + 1) / n; F.py = ay + (cy - ay) * (i + 1) / n; sessileStep(fpts, fdt / n, F); }
+      fluidT.x = cx; fluidT.y = cy;
+      return;
+    }
+    if (fluidNow) { scaleAbout(fScale, fcx, fcy); fScale = 1; fluidT = null; resample(fpts, pts); renumber(pts); fluidNow = false; }   // the shape-holding model takes over again
     const runny = target ? 0 : lure;
     clock += dt;
     const speed = Math.hypot(mvx, mvy), f = target ? 0 : Math.min(1, speed / (1400 - 400 * runny));
     const ux = speed ? mvx / speed : 0, uy = speed ? mvy / speed : 0;
     const zeta = 1.05 - 0.8 * P.wobble, k0 = 720 * P.speed * P.speed, drag = P.drag;
     // the liquid model: centre spring kc (fast, damping 0.75), shape spring ks (soft, damping 0.5)
-    const kc = k0 * 1.5, cc = 2 * Math.sqrt(kc) * 0.75, ks = k0 * 0.42, cs = 2 * Math.sqrt(ks) * 0.5;
+    const kc = k0 * LQ.follow, cc = 2 * Math.sqrt(kc) * LQ.followDamp, ks = k0 * LQ.shape, cs = 2 * Math.sqrt(ks) * LQ.viscosity;
     const fl = Math.min(1, speed / 900);
-    still += ((speed < 40 ? 1 : 0) - still) * Math.min(1, dt * (speed < 40 ? 0.9 : 7));
+    still += ((speed < 40 ? 1 : 0) - still) * Math.min(1, dt * (speed < 40 ? LQ.settle : 7));
     // the puddle's edge is never a circle: a few slow, drifting lobes, deeper the longer it rests
-    const A2 = runny * (0.08 + 0.07 * still), A3 = runny * (0.06 + 0.06 * still), A5 = runny * (0.025 + 0.03 * still);
-    const f2 = clock * 0.45, f3 = -clock * 0.7 + 1.3, f5 = clock * 1.1 + 2.1;
+    const A2 = runny * LQ.lobes * (0.08 + 0.07 * still), A3 = runny * LQ.lobes * (0.06 + 0.06 * still), A5 = runny * LQ.lobes * (0.025 + 0.03 * still);
+    const ph = clock * LQ.lobeSpeed, f2 = ph * 0.45, f3 = -ph * 0.7 + 1.3, f5 = ph * 1.1 + 2.1;
+    // toward the title: u is the direction to it; off the title it aligns and reaches, on it it hugs
+    const un = Math.hypot(lux, luy) || 1, ux_ = lux / un, uy_ = luy / un;
+    const eA = runny * LQ.align * (1 - onT), eR = runny * LQ.reach * (1 - onT), eH = runny * LQ.hug * onT;
     let Cx = 0, Cy = 0, Vx = 0, Vy = 0;
     if (runny > 0.001) { for (const p of pts) { Cx += p.x; Cy += p.y; Vx += p.vx; Vy += p.vy; } Cx /= N; Cy /= N; Vx /= N; Vy /= N; }
     for (const p of pts) {
       let [ox, oy] = outline(p.s, a, b, r);
       if (A2) { const th = p.s * 2 * Math.PI, m = 1 + A2 * Math.sin(2 * th + f2) + A3 * Math.sin(3 * th + f3) + A5 * Math.sin(5 * th + f5); ox *= m; oy *= m; }
+      if (eA || eR) {   // in the title's frame: stretch along (area kept), and draw the near side out
+        const par = ox * ux_ + oy * uy_, per = -ox * uy_ + oy * ux_, c = par / (Math.hypot(ox, oy) || 1);
+        const p2 = par * (1 + eA) + (c > 0 ? eR * a * c * c : 0), q2 = per / Math.sqrt(1 + eA);
+        ox = p2 * ux_ - q2 * uy_; oy = p2 * uy_ + q2 * ux_;
+      }
+      if (eH) { ox *= 1 + eH; oy /= Math.sqrt(1 + eH); }   // lines of text run sideways
       p.tx = cx + ox; p.ty = cy + oy; p.ox = ox; p.oy = oy;
       const ol = Math.hypot(ox, oy) || 1, cos = (ox * ux + oy * uy) / ol;
       p.cos = cos;
@@ -311,13 +441,13 @@ export function startInk(svg) {
       const p = pts[i], l = pts[(i + N - 1) % N], n = pts[(i + 1) % N];
       let fx = (p.tx - p.x) * p.k - p.vx * p.c, fy = (p.ty - p.y) * p.k - p.vy * p.c;
       if (runny > 0.001) {
-        const w = 1 + 0.3 * fl * p.cos;   // the front feels the pull more than the back
-        const kb = ks * (1 - 0.7 * fl * (1 - p.cos) / 2);   // the back holds its shape less: a tail
+        const w = 1 + LQ.front * fl * p.cos;   // the front feels the pull more than the back
+        const kb = ks * (1 - LQ.tail * fl * (1 - p.cos) / 2);   // the back holds its shape less: a tail
         const lx = kc * w * (cx - Cx) - cc * Vx + kb * (Cx + p.ox - p.x) - cs * (p.vx - Vx);
         const ly = kc * w * (cy - Cy) - cc * Vy + kb * (Cy + p.oy - p.y) - cs * (p.vy - Vy);
         fx += (lx - fx) * runny; fy += (ly - fy) * runny;
       }
-      const sm = (p.k + (ks - p.k) * runny) * 0.25;
+      const sm = (p.k + (ks - p.k) * runny) * (0.25 + (LQ.tension - 0.25) * runny);
       p.vx += (fx + ((l.x + n.x) / 2 - p.x) * sm) * dt;
       p.vy += (fy + ((l.y + n.y) / 2 - p.y) * sm) * dt;
     }
@@ -325,6 +455,7 @@ export function startInk(svg) {
   }
   function pathData(pts) {
     let d = '';
+    const N = pts.length;
     for (let i = 0; i < N; i++) {
       const p0 = pts[(i + N - 1) % N], p1 = pts[i], p2 = pts[(i + 1) % N], p3 = pts[(i + 2) % N];
       if (!i) d = `M${p1.x.toFixed(1)},${p1.y.toFixed(1)}`;
@@ -333,13 +464,16 @@ export function startInk(svg) {
     return d + 'Z';
   }
 
-  let last = performance.now();
+  let last = performance.now(), frameDt = 1 / 60, fluidFrame = -1;
   function frame(now) {
-    const dt = Math.min(0.033, (now - last) / 1000); last = now;
-    const sub = 3;
+    frameDt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.min(0.033, frameDt); last = now;
+    lineFrame++;
+    const sub = fluidNow ? 1 : 3;   // the fluid takes its own small steps
     if (reduce) { step(1 / 60); for (const p of pts) { p.x = p.tx; p.y = p.ty; p.vx = p.vy = 0; } }
     else for (let i = 0; i < sub; i++) step(dt / sub);
-    const d = size < 0.02 && !target ? '' : pathData(pts), pd = pool ? pathData(pool.pts) : '';
+    const shown = !fluidNow ? pts : fScale < 0.999 ? fpts.map((p) => ({ x: fcx + (p.x - fcx) * fScale, y: fcy + (p.y - fcy) * fScale })) : fpts;
+    const d = size < 0.02 && !target ? '' : pathData(shown), pd = pool ? pathData(pool.pts) : '';
     for (const l of layers) {
       if (l.host) {
         if (l.host.hidden) continue;

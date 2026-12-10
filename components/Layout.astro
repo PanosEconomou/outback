@@ -16,7 +16,7 @@ interface Props {
   fonts?: { href?: string; display?: string; text?: string; mono?: string };
   /** Link previews: an image path or URL (1200×630), and the page kind. */
   preview?: { image?: string; type?: 'website' | 'article'; siteName?: string };
-  cursor?: false | { wobble?: number; drag?: number; speed?: number };
+  cursor?: false | { wobble?: number; drag?: number; speed?: number; liquid?: Record<string, number | string> };
   bodyClass?: string;
   /** Favicon: an SVG path in public/, plus an optional PNG for Apple devices. */
   icon?: { svg?: string; png?: string };
