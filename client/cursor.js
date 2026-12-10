@@ -192,14 +192,19 @@ export function startInk(svg) {
     lastHit = performance.now();
     hit(document.elementFromPoint(px, py));
   }
-  addEventListener('pointermove', (e) => {
+  // The arrow is hidden only once the drop knows where the pointer is (html.ink-seen): a page that
+  // loads under a still mouse hears nothing until it moves, and must not leave you with neither.
+  const show = (on) => document.documentElement.classList.toggle('ink-seen', on);
+  const moved = (e) => {
     px = e.clientX; py = e.clientY;
     if (e.pointerType === 'mouse') {
-      if (!seen) { seen = true; ppx = px; ppy = py; snapTo(px, py); }
+      if (!seen) { seen = true; show(true); ppx = px; ppy = py; snapTo(px, py); }
       sizeTo = 1; kbd = false; lastHit = performance.now();
       hit(e.target);
     }
-  }, { passive: true });
+  };
+  addEventListener('pointermove', moved, { passive: true });
+  addEventListener('pointerover', moved, { passive: true });   // some browsers send this on load, unmoved
   addEventListener('scroll', () => requestAnimationFrame(rehit), { passive: true, capture: true });
   addEventListener('input', () => requestAnimationFrame(rehit), { capture: true });
   addEventListener('outback:select', (e) => {
@@ -222,13 +227,22 @@ export function startInk(svg) {
   const keep = () => { if (seen && fine) try { sessionStorage.setItem(KEEP, JSON.stringify({ x: px, y: py, w: innerWidth, h: innerHeight, t: Date.now() })); } catch {} };
   addEventListener('pointerdown', keep);
   addEventListener('pagehide', keep);
-  try {
-    const k = JSON.parse(sessionStorage.getItem(KEEP) || 'null');
-    if (fine && !seen && k && Date.now() - k.t < 10000 && k.w === innerWidth && k.h === innerHeight) {
-      px = ppx = k.x; py = ppy = k.y; seen = true; snapTo(px, py); sizeTo = 1;
-      requestAnimationFrame(rehit);
-    }
-  } catch {}
+  function carried() {
+    try {
+      const k = JSON.parse(sessionStorage.getItem(KEEP) || 'null');
+      if (fine && !seen && k && Date.now() - k.t < 10000 && k.w === innerWidth && k.h === innerHeight) {
+        px = ppx = k.x; py = ppy = k.y; seen = true; show(true); snapTo(px, py); sizeTo = 1;
+        requestAnimationFrame(rehit);
+      }
+    } catch {}
+  }
+  carried();
+  // back/forward restores the page as it was left, drop and all: start again from not knowing
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted || !fine) return;
+    seen = false; show(false); size = sizeTo = 0; setTarget(null);
+    carried();
+  });
 
   addEventListener('scroll', () => { if (!fine) { setTarget(null); sizeTo = 0; } }, { passive: true, capture: true });
 

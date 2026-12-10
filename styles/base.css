@@ -270,7 +270,8 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 .blob-on { color: var(--on-accent) !important; transition: color .15s; }
 .blob-on * { color: inherit !important; border-color: transparent !important; }
 @media (pointer: fine) {
-  html.ink-cursor, html.ink-cursor a, html.ink-cursor button, html.ink-cursor [data-jump] { cursor: none; }
+  /* only once the drop has found the pointer (cursor.js adds .ink-seen); until then, the arrow */
+  html.ink-cursor.ink-seen, html.ink-cursor.ink-seen a, html.ink-cursor.ink-seen button, html.ink-cursor.ink-seen [data-jump] { cursor: none; }
   html.ink-cursor input { cursor: text; }
 }
 
