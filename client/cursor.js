@@ -65,11 +65,20 @@ export function startInk(svg) {
     }
   }
   collect();
+  // the drop as a button (over a [data-go] card) floats above the page, over the text, with its arrow:
+  // a second drawing of the drop on top, faded in as it swells
+  const top = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  top.setAttribute('class', 'ink ink-top'); top.setAttribute('aria-hidden', 'true');
+  top.innerHTML = '<path class="ink-drop" /><path class="ink-arrow" d="M-7 0h14M1-6l6 6-6 6" />';
+  document.body.append(top);
+  const topDrop = top.firstChild, topArrow = top.lastChild;
+  let topOn = false;
   addEventListener('outback:surface', () => { setTarget(null); });
 
   const pts = Array.from({ length: N }, (_, i) => ({ x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, s: i / N, tx: 0, ty: 0, k: 0, c: 0 }));
   let px = innerWidth / 2, py = innerHeight / 2, ppx = px, ppy = py, mvx = 0, mvy = 0, fvx = 0, fvy = 0, FVR = 60;
   let target = null, seen = !fine, size = 0, sizeTo = 0, press = 1, pressTo = 1, pressV = 0, pressAt = 0;
+  let go = 0, goTo = 0, goV = 0, goX = 0, goY = 0;   // the drop as a button over a [data-go] card (0…1), and where
   let rest = 1, restTo = 1;       // 1 = 14px drop, ~0.57 = 8px dot over prose, 0 = gone over text inputs
   let kbd = false;                // the blob is following the keyboard selection, not the pointer
   // round buttons pull the drop in and merge with it: the Notebook's disc, or anything marked data-pull
@@ -127,6 +136,7 @@ export function startInk(svg) {
     fThick: 0.75,     // moving fast (off the titles), it may swell sideways to at most this × its resting width
     fTail: 3.8,       // and its tail reach at most this many resting radii behind it
     fSize: 1,         // the fluid drop's size (×)
+    goRadius: 26,     // over a [data-go] card the drop swells to this radius (px) round an arrow
   };
   try { Object.assign(LQ, JSON.parse(svg.dataset.liquid || '{}')); } catch {}
   addEventListener('outback:tune', (e) => Object.assign(LQ, e.detail || {}));
@@ -259,6 +269,10 @@ export function startInk(svg) {
   function hit(under) {
     restTo = restFor(under);
     let el = under?.closest?.(TARGETS);
+    // [data-go]: a whole card that is one link, too big to wrap: the drop becomes a button instead,
+    // swelling round an arrow (as big as the hero's own arrow button)
+    goTo = under?.closest?.('[data-go]') ? 1 : 0;
+    if (goTo) restTo = 1;
     el = usable(el?.matches(LURES) ? null : el);
     // a round button pulls: once the drop's edge is within 12px of it, they merge
     if (!el && fine) {
@@ -302,6 +316,7 @@ export function startInk(svg) {
     if (e.pointerType !== 'mouse') setTimeout(() => { setTarget(null); sizeTo = 0; }, 450);
   });
   document.addEventListener('pointerleave', () => { sizeTo = 0; setTarget(null); });
+  addEventListener('dragend', (e) => { if (e.clientX || e.clientY) { px = e.clientX; py = e.clientY; } pressTo = 1; requestAnimationFrame(rehit); });
 
   // a click that loads another page leaves the pointer where it was, but the new page hears nothing
   // until it moves: carry the position over, so the drop is there at once
@@ -342,6 +357,10 @@ export function startInk(svg) {
     rest += (restTo - rest) * Math.min(1, dt * 12);
     // a click: a soft, lightly damped spring (ζ ≈ 0.3), so letting go bounces out past its size and back
     pressV += ((pressTo - press) * 1900 - pressV * 26) * dt; press += pressV * dt;
+    // swelling into a button and back: a spring too (ζ ≈ 0.55), so it pops a little past its size
+    const gt = target ? 0 : goTo;
+    goV += ((gt - go) * 700 - goV * 29) * dt; go += goV * dt;
+    const swell = 1 + Math.max(0, go) * (LQ.goRadius / R - 1);
     let cx, cy, a, b, r;
     if (target && target.isConnected && target.getClientRects().length) {
       const q = target.getBoundingClientRect(), isRound = round(target);
@@ -363,7 +382,7 @@ export function startInk(svg) {
       if (L && L.d > 1) { lux += (L.dx / L.d - lux) * Math.min(1, dt * 8); luy += (L.dy / L.d - luy) * Math.min(1, dt * 8); }
       lud += ((L ? Math.min(L.d, 40) : 0) - lud) * Math.min(1, dt * 8);
       // a puddle: at rest it slowly spreads out, moving it gathers itself up
-      const k = R * size * press * rest * (1 + lure * (LQ.grow + LQ.spread * still)); a = b = r = Math.max(0.01, k); cx = px; cy = py;
+      const k = R * size * press * rest * swell * (1 + lure * (1 - Math.min(1, go)) * (LQ.grow + LQ.spread * still)); a = b = r = Math.max(0.01, k); cx = px; cy = py;
       // the pull: strongest a little way out, nothing once on the title
       if (lure > 0.01 && LQ.fluid === 'off') { const s = LQ.pull * lure * lud; cx += lux * s; cy += luy * s; }
       // drawn toward a round button when it is near: target = pointer + k (button - pointer), k = 0.3 (1 - d/120)^2
@@ -376,7 +395,8 @@ export function startInk(svg) {
     if (!target && !kbd && !reduce && (LQ.fluid === 'everywhere' || (LQ.fluid === 'titles' && lure > 0.02))) {
       // near titles only, the size eases in with nearness (a sudden jump would have to inflate at once)
       const sz = LQ.fluid === 'titles' ? 1 + (LQ.fSize - 1) * lure : LQ.fSize;
-      const rr = R * sz * size * press * rest * (1 + lure * LQ.fGrow), rs = Math.max(rr, FMIN);
+      const gw = 1 - Math.min(1, Math.max(0, go));   // as a button it neither grows near titles nor spreads onto them
+      const rr = R * sz * size * press * rest * swell * (1 + lure * gw * LQ.fGrow), rs = Math.max(rr, FMIN);
       fScale = rr / rs; fcx = cx; fcy = cy;
       if (!fluidNow) { fluidNow = true; resample(pts, fpts); fpts.e = fpts.va = fpts.still = fpts.age = fpts.I0 = undefined; if (fScale > 0.05) scaleAbout(1 / fScale, cx, cy); respace(fpts); }
       // a jump (back into the window, a new page) starts a new drop where the pointer is
@@ -387,7 +407,7 @@ export function startInk(svg) {
       // between rows, one fades as the next comes in
       const titles = lures.map(({ d, el }) => {
         const u = 1 - d / LQ.range;
-        return { rects: lineBoxes(el), w: u * u * (3 - 2 * u) };
+        return { rects: lineBoxes(el), w: u * u * (3 - 2 * u) * gw };
       });
       // its volume is the one whose angle is 1 at radius rr; the edge's law is stiff, so small steps
       const F = { V: Math.PI * rs ** 3 / 4, px: cx, py: cy, pvx: fvx, pvy: fvy, k: LQ.fMobility, hyst: LQ.fHysteresis,
@@ -476,6 +496,13 @@ export function startInk(svg) {
     if (reduce) { step(1 / 60); for (const p of pts) { p.x = p.tx; p.y = p.ty; p.vx = p.vy = 0; } }
     else for (let i = 0; i < sub; i++) step(dt / sub);
     const shown = !fluidNow ? pts : fScale < 0.999 ? fpts.map((p) => ({ x: fcx + (p.x - fcx) * fScale, y: fcy + (p.y - fcy) * fScale })) : fpts;
+    const ga = target || size < 0.02 ? 0 : Math.max(0, go) * press;   // the arrow, scaled in with the swell (and the click)
+    if (ga > 0.02 || topOn) {
+      topOn = ga > 0.02;
+      top.style.opacity = topOn ? Math.min(1, Math.max(0, go) * 1.6).toFixed(3) : '0';
+      topDrop.setAttribute('d', topOn ? pathData(shown) : '');
+      topArrow.setAttribute('transform', topOn ? `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${ga.toFixed(3)})` : 'scale(0)');
+    }
     const d = size < 0.02 && !target ? '' : pathData(shown), pd = pool ? pathData(pool.pts) : '';
     for (const l of layers) {
       if (l.host) {

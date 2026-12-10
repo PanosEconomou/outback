@@ -265,7 +265,9 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 /* ---------- liquid cursor ---------- */
 .ink { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: -1; }
 .ink path { fill: var(--accent); }
-.ink .ink-in { fill: var(--on-accent); }   /* the drop, where it is inside a pool of ink */
+.ink .ink-in { fill: var(--on-accent); }
+.ink-top { z-index: 40; opacity: 0; }   /* the drop as a button (data-go), above the page */
+.ink .ink-arrow { fill: none; stroke: var(--on-accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }   /* the drop, where it is inside a pool of ink */
 [data-ink-surface] { isolation: isolate; }
 .blob-on { color: var(--on-accent) !important; transition: color .15s; }
 .blob-on * { color: inherit !important; border-color: transparent !important; }
