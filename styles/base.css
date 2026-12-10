@@ -305,3 +305,23 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 @media (max-width: 600px) { .book > .top .wm, .book > .top .index-btn { display: none; } .book > .top { gap: var(--space-2); } .book > .top .search { flex: 1; } }
 .empty { color: var(--mute); padding: 0 var(--gutter); }
 .disc.merged { transform: scale(1.08); }
+
+/* Page transitions (cross-document view transitions; Layout skips them going back and forward).
+   Elements a page shares with the last one carry a view-transition-name (a site gives its post covers
+   and titles, its mark and its name one) and glide from where they were to where they are; the rest
+   of the page fades in, rising a few pixels. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+::view-transition-old(root) { animation: 140ms ease-out both vt-out; }
+::view-transition-new(root) { animation: 240ms cubic-bezier(.2, .7, .2, 1) 60ms both vt-in; }
+::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.2, .75, .15, 1); }
+/* a cover keeps its proportions while its box changes shape (a thumbnail into a wide figure) */
+::view-transition-old(*.vt-cover), ::view-transition-new(*.vt-cover) { height: 100%; width: 100%; object-fit: cover; }
+/* and a cover or a title is one thing moving, not two crossfading: the old one hands over at once */
+::view-transition-old(*.vt-cover), ::view-transition-old(*.vt-title) { animation: 90ms ease-out both vt-out; }
+::view-transition-new(*.vt-cover), ::view-transition-new(*.vt-title) { animation: 90ms ease-in both vt-show; }
+::view-transition-new(*.vt-title) { width: 100%; height: auto; }
+::view-transition-old(*.vt-title) { width: 100%; height: auto; }
+@keyframes vt-show { from { opacity: 0; } }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }

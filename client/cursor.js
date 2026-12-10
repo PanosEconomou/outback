@@ -69,7 +69,7 @@ export function startInk(svg) {
 
   const pts = Array.from({ length: N }, (_, i) => ({ x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, s: i / N, tx: 0, ty: 0, k: 0, c: 0 }));
   let px = innerWidth / 2, py = innerHeight / 2, ppx = px, ppy = py, mvx = 0, mvy = 0, fvx = 0, fvy = 0, FVR = 60;
-  let target = null, seen = !fine, size = 0, sizeTo = 0, press = 1, pressTo = 1;
+  let target = null, seen = !fine, size = 0, sizeTo = 0, press = 1, pressTo = 1, pressV = 0, pressAt = 0;
   let rest = 1, restTo = 1;       // 1 = 14px drop, ~0.57 = 8px dot over prose, 0 = gone over text inputs
   let kbd = false;                // the blob is following the keyboard selection, not the pointer
   // round buttons pull the drop in and merge with it: the Notebook's disc, or anything marked data-pull
@@ -294,11 +294,11 @@ export function startInk(svg) {
     kbd = !!e.detail; setTarget(e.detail ? usable(e.detail) : null);
   });
   addEventListener('pointerdown', (e) => {
-    px = e.clientX; py = e.clientY; pressTo = 0.9; setTimeout(() => { pressTo = 1; }, 120);
+    px = e.clientX; py = e.clientY; pressTo = 0.8; pressAt = performance.now();   // squeezed while held (and at least a moment)
     if (e.pointerType !== 'mouse') { ppx = px; ppy = py; snapTo(px, py); size = 0.2; sizeTo = 1; setTarget(usable(e.target.closest?.(TARGETS))); }
   });
   addEventListener('pointerup', (e) => {
-    pressTo = 1;
+    setTimeout(() => { pressTo = 1; }, Math.max(0, 90 - (performance.now() - pressAt)));   // and let go it springs back past round
     if (e.pointerType !== 'mouse') setTimeout(() => { setTarget(null); sizeTo = 0; }, 450);
   });
   document.addEventListener('pointerleave', () => { sizeTo = 0; setTarget(null); });
@@ -340,13 +340,16 @@ export function startInk(svg) {
     const helpOpen = help && !help.hidden;
     size += ((helpOpen ? 0 : sizeTo) - size) * Math.min(1, dt * 10);
     rest += (restTo - rest) * Math.min(1, dt * 12);
-    press += (pressTo - press) * Math.min(1, dt * 18);
+    // a click: a soft, lightly damped spring (ζ ≈ 0.3), so letting go bounces out past its size and back
+    pressV += ((pressTo - press) * 1900 - pressV * 26) * dt; press += pressV * dt;
     let cx, cy, a, b, r;
     if (target && target.isConnected && target.getClientRects().length) {
       const q = target.getBoundingClientRect(), isRound = round(target);
       // breathing room that grows with the target: a little for a row of text, more for a big title
       const padX = isRound ? 2 : Math.min(18, Math.max(8, q.height * 0.45)), padY = isRound ? 2 : Math.min(10, Math.max(3, q.height * 0.18));
       a = q.width / 2 + padX; b = q.height / 2 + padY; r = isRound ? b : Math.min(b, 28);   // tall targets get rounded corners, not a stadium
+      // a click squeezes and bounces it too: a round one in proportion, a pill by a few pixels all round
+      if (isRound) { const s = 1 + (press - 1) * 0.6; a *= s; b *= s; r *= s; } else { const k = (press - 1) * 16; a += k; b += k * 0.6; r = Math.max(2, r + k * 0.6); }
       const lean = kbd ? 0 : 1;
       cx = q.left + q.width / 2 + (px - (q.left + q.width / 2)) * 0.04 * lean;
       cy = q.top + q.height / 2 + (py - (q.top + q.height / 2)) * 0.1 * lean;

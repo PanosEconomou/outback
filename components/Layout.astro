@@ -64,6 +64,12 @@ const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l
   {!fonts.display && !fonts.text && <NotebookFonts />}
   {fonts.href && <link rel="stylesheet" href={fonts.href} />}
   <script is:inline>try{const t=localStorage.getItem('outback-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+  <!-- Going to another page: what stays (the header, the drop) stays still, what the page shares with
+       the last one (a post's cover and title) glides into place, the rest fades in (styles/base.css).
+       Back, forward and reloads just swap. -->
+  <script is:inline>addEventListener('pagereveal',(e)=>{const v=e.viewTransition,n=window.navigation&&navigation.activation&&navigation.activation.navigationType;if(v&&n&&n!=='push'&&n!=='replace')v.skipTransition()})</script>
+  <!-- and starts loading a page as soon as its link is hovered, so the change is quick -->
+  <script is:inline type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
   {icon.svg && <link rel="icon" href={icon.svg} type="image/svg+xml" />}
   {icon.png && <link rel="apple-touch-icon" href={icon.png} />}
   <style set:html={`html:root{${vars}}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}`}></style>
