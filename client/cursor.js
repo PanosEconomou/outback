@@ -248,7 +248,9 @@ export function startInk(svg) {
     const r = el.getBoundingClientRect();
     // ordinary targets are small (links, rows); data-blob="wide" lets a big title be wrapped too
     const wide = el.dataset?.blob === 'wide';
-    return r.width > 0 && r.width < (wide ? 1100 : 760) && r.height < (wide ? 180 : 90) ? el : null;
+    // (by its long and short sides, so a link set sideways, like a credit up a picture's edge, counts too)
+    const long = Math.max(r.width, r.height), short = Math.min(r.width, r.height);
+    return r.width > 0 && long < (wide ? 1100 : 760) && short < (wide ? 180 : 90) ? el : null;
   };
   function setTarget(el) {
     if (target === el) return;
@@ -436,10 +438,13 @@ export function startInk(svg) {
     if (target && target.isConnected && target.getClientRects().length) {
       const q = target.getBoundingClientRect(), isRound = round(target);
       // breathing room that grows with the target: a little for a row of text, more for a big title
-      const padX = isRound ? 2 : Math.min(18, Math.max(8, q.height * 0.45)), padY = isRound ? 2 : Math.min(10, Math.max(3, q.height * 0.18));
-      a = q.width / 2 + padX; b = q.height / 2 + padY; r = isRound ? b : Math.min(b, 28);   // tall targets get rounded corners, not a stadium
+      // (measured across the line of text, so a sideways link gets a slim upright pill, not a fat one)
+      const up = !isRound && q.height > q.width * 1.6, thin = up ? q.width : q.height;
+      const padL = isRound ? 2 : Math.min(18, Math.max(8, thin * 0.45)), padT = isRound ? 2 : Math.min(10, Math.max(3, thin * 0.18));
+      const padX = up ? padT : padL, padY = up ? padL : padT;
+      a = q.width / 2 + padX; b = q.height / 2 + padY; r = isRound ? b : Math.min(up ? a : b, 28);   // tall targets get rounded corners, not a stadium
       // a click squeezes and bounces it too: a round one in proportion, a pill by a few pixels all round
-      if (isRound) { const s = 1 + (press - 1) * 0.6; a *= s; b *= s; r *= s; } else { const k = (press - 1) * 16; a += k; b += k * 0.6; r = Math.max(2, r + k * 0.6); }
+      if (isRound) { const s = 1 + (press - 1) * 0.6; a *= s; b *= s; r *= s; } else { const k = (press - 1) * 16; a += up ? k * 0.6 : k; b += up ? k : k * 0.6; r = Math.max(2, r + k * 0.6); }
       const lean = kbd ? 0 : 1;
       cx = q.left + q.width / 2 + (px - (q.left + q.width / 2)) * 0.04 * lean;
       cy = q.top + q.height / 2 + (py - (q.top + q.height / 2)) * 0.1 * lean;
