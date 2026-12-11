@@ -9,6 +9,7 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import remarkNotes from './markdown/remark-notes.mjs';
@@ -41,6 +42,23 @@ export default function outback(opts = {}) {
         const contentRoot = path.resolve(root, o.content);
         const publicDir = fileURLToPath(config.publicDir);
         const skip = new Set([...SKIP, ...o.ignore]);
+
+        // Astro keeps rendered Markdown between builds (cacheDir/data-store.json, which Netlify keeps
+        // with node_modules) and re-renders a post only when the post changes, not when outback's
+        // Markdown plugins do. So: when the plugins (or these options) change, drop that cache.
+        try {
+          const here = path.dirname(fileURLToPath(import.meta.url));
+          const h = crypto.createHash('sha256');
+          for (const f of ['index.mjs', ...fs.readdirSync(path.join(here, 'markdown')).sort().map((f) => path.join('markdown', f))]) h.update(fs.readFileSync(path.join(here, f)));
+          h.update(JSON.stringify(o));
+          const sum = h.digest('hex'), cache = fileURLToPath(config.cacheDir), mark = path.join(cache, 'outback-markdown.sum');
+          const was = fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8') : '';
+          if (was !== sum) {
+            fs.rmSync(path.join(cache, 'data-store.json'), { force: true });
+            fs.mkdirSync(cache, { recursive: true }); fs.writeFileSync(mark, sum);
+            if (was) logger.info('Markdown plugins changed: rendering every page afresh');
+          }
+        } catch (e) { logger.warn(`could not check the Markdown cache: ${e.message}`); }
 
         // copy images and other note assets next to the built site
         const dest = path.join(publicDir, o.assets);
