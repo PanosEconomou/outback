@@ -85,6 +85,13 @@ kbd {
 .note li { margin: .25em 0; }
 .note li::marker { color: var(--mute); }
 .note b, .note strong { font-weight: 600; }
+/* setting: figures that sit in a sentence like letters, no one-word last lines, even heads, quotes hung in the margin */
+.note { font-variant-numeric: oldstyle-nums proportional-nums; hanging-punctuation: first allow-end; }
+.note :is(table, pre, code, .crumb, .note-toc) { font-variant-numeric: lining-nums tabular-nums; }
+.note :is(p, li, blockquote, dd, figcaption) { text-wrap: pretty; }
+.note :is(h1, h2, h3, h4) { text-wrap: balance; }
+.note .hang { display: inline-block; }
+.note :is(blockquote, .aside, .stmt) { hanging-punctuation: none; }
 .note a { border-bottom: 1.5px dotted var(--mute); border-radius: 6px; margin: 0 -3px; padding: 0 3px; }
 .note :target { background: var(--wash); border-radius: 6px; box-shadow: 0 0 0 3px var(--wash); transition: background-color .6s, box-shadow .6s; }
 
@@ -267,6 +274,10 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 .ink path { fill: var(--accent); }
 .ink .ink-in { fill: var(--on-accent); }
 html.ink-cursor ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }   /* selecting is inking too */
+/* copying it: a darker wash that sinks into the paper and fades (client/cursor.js) */
+.ink-soak { position: fixed; z-index: 39; pointer-events: none; border-radius: 3px; background: var(--accent); mix-blend-mode: multiply; animation: ink-soak 760ms cubic-bezier(.2,.7,.3,1) both; }
+[data-theme="dark"] .ink-soak { mix-blend-mode: screen; }
+@keyframes ink-soak { 0% { opacity: 0; } 12% { opacity: .42; filter: blur(0); } 100% { opacity: 0; filter: blur(3px); transform: scaleY(1.25); } }
 .ink-top { z-index: 40; opacity: 0; }   /* the drop as a button (data-go), above the page */
 .ink .ink-arrow { fill: none; stroke: var(--on-accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }   /* the drop, where it is inside a pool of ink */
 [data-ink-surface] { isolation: isolate; }

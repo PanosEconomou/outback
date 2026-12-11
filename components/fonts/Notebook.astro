@@ -1,11 +1,10 @@
 ---
-// The Notebook's fonts, served from the site itself (fontsource); the two latin files every page
+// The Notebook's fonts, served from the site itself; the two latin files every page
 // needs are preloaded so text appears in its own face straight away.
-import '@fontsource-variable/source-serif-4/opsz.css';
-import '@fontsource-variable/source-serif-4/opsz-italic.css';
+import '../../styles/source-serif-4.css';   // the full font (old-style figures); fontsource's copy drops them
 import '@fontsource-variable/playfair-display/wght.css';
 import '@fontsource-variable/playfair-display/wght-italic.css';
-import serifLatin from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url';
+import serifLatin from '../../fonts/source-serif-4-roman.woff2?url';
 import displayLatin from '@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url';
 ---
 <link rel="preload" href={serifLatin} as="font" type="font/woff2" crossorigin />

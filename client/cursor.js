@@ -319,6 +319,8 @@ export function startInk(svg) {
     px = e.clientX; py = e.clientY;
     if (e.pointerType === 'mouse') {
       if (!seen) { seen = true; show(true); ppx = px; ppy = py; snapTo(px, py); }
+      else if (out) { const [ox, oy] = beyond(px, py); ppx = ox; ppy = oy; snapTo(ox, oy); size = 0.85; }   // back in: it slides in from that edge
+      out = false; clearTimeout(outT);
       sizeTo = 1; kbd = false; lastHit = performance.now();
       hit(e.target);
     }
@@ -341,7 +343,38 @@ export function startInk(svg) {
     setTimeout(() => { pressTo = 1; }, Math.max(0, 90 - (performance.now() - pressAt)));   // and let go it springs back past round
     if (e.pointerType !== 'mouse') setTimeout(() => { setTarget(null); sizeTo = 0; }, 450);
   });
-  document.addEventListener('pointerleave', () => { sizeTo = 0; setTarget(null); });
+  // Off the window, the drop slips over the edge it left by (just past it, so the edge cuts it),
+  // and dries up there if you stay away; back in, it slides in from wherever you come back.
+  let out = false, outT = 0;
+  const beyond = (x, y) => {
+    const W = innerWidth, H = innerHeight, m = Math.min(x, W - x, y, H - y), o = R * 2.4;
+    return m === x ? [-o, y] : m === W - x ? [W + o, y] : m === y ? [x, -o] : [x, H + o];
+  };
+  document.addEventListener('pointerleave', () => {
+    setTarget(null); beam = 0; beamKeep = false;
+    if (!seen || kbd) { sizeTo = 0; return; }
+    out = true; [px, py] = beyond(px, py);
+    clearTimeout(outT); outT = setTimeout(() => { if (out) sizeTo = 0; }, 260);
+  });
+  // Copying: the selection soaks into the page (a darker wash that sinks and fades) and the drop gives a pulse.
+  addEventListener('copy', () => {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || document.activeElement?.matches?.('input, textarea')) return;
+    const lines = [];
+    for (const q of sel.getRangeAt(0).getClientRects()) {
+      if (q.width < 2 || q.height < 2) continue;
+      const l = lines.find((l) => Math.abs(l.top - q.top) < 3 && Math.abs(l.bottom - q.bottom) < 3);
+      if (l) { l.left = Math.min(l.left, q.left); l.right = Math.max(l.right, q.right); } else lines.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom });
+    }
+    for (const l of lines.slice(0, 80)) {
+      const d = document.createElement('div');
+      d.className = 'ink-soak';
+      d.style.cssText = `left:${l.left - 1}px;top:${l.top}px;width:${l.right - l.left + 2}px;height:${l.bottom - l.top}px`;
+      d.addEventListener('animationend', () => d.remove());
+      document.body.append(d);
+    }
+    pressV -= 7;
+  });
   addEventListener('dragend', (e) => { if (e.clientX || e.clientY) { px = e.clientX; py = e.clientY; } pressTo = 1; requestAnimationFrame(rehit); });
 
   // a click that loads another page leaves the pointer where it was, but the new page hears nothing

@@ -77,6 +77,8 @@ const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l
 </head>
 <body class={bodyClass}>
   <slot />
+  <!-- a paragraph that opens with a quote mark hangs it in the margin (not inside a boxed quote), so the letters line up (Safari does this itself) -->
+  <script is:inline>if(!CSS.supports('hanging-punctuation','first'))for(const e of document.querySelectorAll('.note>p,.note>:is(ul,ol)>li')){const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n=w.nextNode();while(n&&!n.data.trim())n=w.nextNode();const m=n&&/^(\s*)([“‘"'«])/.exec(n.data);if(!m||n.parentElement.closest('code,mjx-container'))continue;const s=document.createElement('span');s.className='hang';s.textContent=m[2];n.data=n.data.slice(m[0].length);n.before(s);document.fonts.ready.then(()=>{s.style.marginLeft=-s.getBoundingClientRect().width+'px'})}</script>
   <Keys />
   {cursor !== false && <LiquidCursor {...cursor} />}
 </body>
