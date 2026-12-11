@@ -191,6 +191,7 @@ kbd {
   padding: 24px var(--book-pad) 40px;
 }
 .chapter { margin-bottom: var(--space-6); }
+.cols.few .chapter { break-inside: avoid; }   /* a few search results: a chapter stays with its notes (client/keys.js fit) */
 .ch { display: flex; align-items: baseline; gap: 0; margin: 0 0 8px; padding-top: 6px; break-inside: avoid-column; break-after: avoid; }
 /* numeral slot = row number slot (2.6em of 12.5px) + row gap, so chapter titles, sub-labels and row titles share one left edge */
 .ch .n { flex: none; width: calc(32.5px + var(--space-2)); font: 500 27px/1.15 var(--font-display); color: var(--accent); font-variant-numeric: lining-nums; }

@@ -109,18 +109,29 @@ function reveal(el, block = 'nearest') {
 }
 
 // ---- search
+function fit(el, lines, perCol, max, width) {
+  const k = lines ? Math.max(1, Math.min(max, Math.ceil(lines / perCol))) : 0;
+  el.classList.toggle('few', !!k && k < max);
+  el.style.columnCount = k && k < max ? String(k) : '';
+  el.style.maxWidth = k && k < max ? `calc(${k} * ${width}px + 2 * var(--book-pad))` : '';
+}
 function filter() {
   if (!T || !I) return;
-  let shownRows = 0, shownTerms = 0;
+  let shownRows = 0, shownTerms = 0, rowsAll = 0, chapters = 0;
   for (const ch of T.querySelectorAll('.chapter')) {
     let any = false;
-    for (const r of ch.querySelectorAll('.row')) { const ok = fuzzy(r.dataset.q, q); r.hidden = !ok; if (ok) { any = true; if (!r.classList.contains('visit')) shownRows++; } }
+    for (const r of ch.querySelectorAll('.row')) { const ok = fuzzy(r.dataset.q, q); r.hidden = !ok; if (ok) { any = true; rowsAll++; if (!r.classList.contains('visit')) shownRows++; } }
     for (const s of ch.querySelectorAll('.sub')) s.hidden = !!q;
-    ch.hidden = !any;
+    ch.hidden = !any; if (any) chapters++;
   }
   const seen = new Set();
   for (const t of I.querySelectorAll('.term')) { const ok = fuzzy(t.dataset.q, q); t.hidden = !ok; if (ok) { shownTerms++; seen.add(t.dataset.letter); } }
   for (const L of I.querySelectorAll('.letter')) L.hidden = !seen.has(L.dataset.letter);
+  // A few results shouldn't be spread over every column (a chapter in one, its one note in the
+  // next, the rest empty): while searching, use only as many columns as the results fill, each
+  // kept at its usual width from the left, and keep a chapter with its notes.
+  fit(T, q && rowsAll + chapters * 1.5, 8, 3, 380);
+  fit(I, q && shownTerms + seen.size, 7, 4, 300);
   count.textContent = q ? `${shownRows} notes · ${shownTerms} terms` : '';
 }
 
