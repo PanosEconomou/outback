@@ -72,7 +72,7 @@ export function startInk(svg) {
   top.innerHTML = '<path class="ink-drop" /><path class="ink-arrow" d="M-7 0h14M1-6l6 6-6 6" />';
   document.body.append(top);
   const topDrop = top.firstChild, topArrow = top.lastChild;
-  let topOn = false;
+  let topOn = false, art = 0, artTo = 0;   // art: over a picture (opaque, it would hide the ink under it), the drop is drawn above it
   addEventListener('outback:surface', () => { setTarget(null); });
 
   const pts = Array.from({ length: N }, (_, i) => ({ x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, s: i / N, tx: 0, ty: 0, k: 0, c: 0 }));
@@ -287,6 +287,7 @@ export function startInk(svg) {
   // what is under the pointer decides the blob's size and target
   function hit(under) {
     restTo = restFor(under);
+    artTo = under?.closest?.('.cover-box, img, picture, video, canvas, figure, .cover') ? 1 : 0;
     let el = under?.closest?.(TARGETS);
     // [data-go]: a whole card that is one link, too big to wrap: the drop becomes a button instead,
     // swelling round an arrow (as big as the hero's own arrow button)
@@ -338,6 +339,7 @@ export function startInk(svg) {
     const el = e.target;
     if (!fine || !el?.matches?.(TARGETS) || !el.matches(':focus-visible')) return;
     kbd = true; setTarget(usable(el)); document.documentElement.classList.toggle('ink-kbd', !!target);
+    if (!target) { goTo = 0; beam = 0; beamKeep = false; sizeTo = 0; }   // too big to wrap (a whole post): the drop steps aside until the mouse moves
   });
   document.addEventListener('focusout', (e) => {
     if (kbd && !e.relatedTarget) { setTarget(null); document.documentElement.classList.remove('ink-kbd'); }
@@ -582,9 +584,10 @@ export function startInk(svg) {
     const shown = !fluidNow ? pts : fScale < 0.999 ? fpts.map((p) => ({ x: fcx + (p.x - fcx) * fScale, y: fcy + (p.y - fcy) * fScale })) : fpts;
     const ga = target || size < 0.02 ? 0 : Math.max(0, go) * press;   // the arrow, scaled in with the swell (and the click)
     // (the I-beam is drawn on top too, over the letters, as a text cursor is)
-    if (ga > 0.02 || beamNow || topOn) {
-      topOn = ga > 0.02 || beamNow;
-      top.style.opacity = !topOn ? '0' : beamNow ? Math.min(1, Math.max(0, bm) * 1.5).toFixed(3) : Math.min(1, Math.max(0, go) * 1.6).toFixed(3);
+    art += ((target || kbd || size < 0.02 ? 0 : artTo) - art) * Math.min(1, dt * 25);
+    if (ga > 0.02 || beamNow || art > 0.02 || topOn) {
+      topOn = ga > 0.02 || beamNow || art > 0.02;
+      top.style.opacity = !topOn ? '0' : Math.max(beamNow ? Math.min(1, Math.max(0, bm) * 1.5) : 0, Math.min(1, Math.max(0, go) * 1.6), art).toFixed(3);
       topDrop.setAttribute('d', topOn ? pathData(shown) : '');
       topArrow.setAttribute('transform', topOn ? `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${ga.toFixed(3)})` : 'scale(0)');
     }
