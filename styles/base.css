@@ -155,11 +155,11 @@ kbd {
 .pic-box { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
 .note .pic-box img { margin: 0 auto; }
 .note figure.pic figcaption { margin-top: 10px; }
-.credit { position: absolute; left: 100%; bottom: 0; margin-left: 10px; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font: 400 13.5px/1 var(--font-text); letter-spacing: .06em; font-variant-caps: all-small-caps; font-variant-numeric: oldstyle-nums; color: var(--mute); text-align: left; }
+.credit { position: absolute; left: 100%; bottom: 0; margin-left: 10px; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font: 400 12px/1 var(--font-text); letter-spacing: .06em; font-variant-caps: all-small-caps; font-variant-numeric: oldstyle-nums; color: var(--mute); text-align: left; }
 .credit a, .note .credit a, .post .credit a:not(.older, .newer) { color: inherit; border: 0; text-decoration: underline 1px color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }   /* (an underline follows the text when it runs up the edge; a border wouldn't) */
 .credit a:hover { color: var(--accent); }
 @media (max-width: 1060px) {
-  .credit { left: auto; right: 8px; bottom: 8px; margin: 0; writing-mode: horizontal-tb; transform: none; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; padding: 4px 8px 5px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(4px); }
+  .credit { left: auto; right: 8px; bottom: 8px; margin: 0; writing-mode: horizontal-tb; transform: none; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; font-size: 11px; padding: 4px 8px 5px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(4px); }
 }
 /* in dark mode, line drawings (SVGs and mostly transparent PNGs) are inverted with their hues kept */
 [data-theme="dark"] .note :is(img[src$=".svg"], img[data-drawing]) { filter: invert(1) hue-rotate(180deg); }
