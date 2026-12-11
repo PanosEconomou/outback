@@ -14,6 +14,7 @@ import remarkMath from 'remark-math';
 import remarkNotes from './markdown/remark-notes.mjs';
 import rehypeMathjax from './markdown/rehype-mathjax.mjs';
 import rehypeToc from './markdown/rehype-toc.mjs';
+import rehypeFigures from './markdown/rehype-figures.mjs';
 import remarkStatements from './markdown/remark-statements.mjs';
 import { checkLinks } from './build/check-links.mjs';
 import { writeSitemap } from './build/sitemap.mjs';
@@ -65,7 +66,7 @@ export default function outback(opts = {}) {
             processor: unified({
               smartypants: o.smartypants ?? false,   // curly quotes and dashes in prose: the blog turns them on
               remarkPlugins: [remarkMath, [remarkNotes, { contentRoot, assets: '/' + o.assets }], remarkStatements],
-              rehypePlugins: [[rehypeMathjax, o.math], rehypeToc],
+              rehypePlugins: [[rehypeMathjax, o.math], rehypeToc, rehypeFigures],
             }),
           },
           vite: { server: { fs: { allow: [contentRoot, root] } } },
