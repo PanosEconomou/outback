@@ -22,6 +22,8 @@ interface Props {
   icon?: { svg?: string; png?: string };
   /** Reading widths: text column, and the wider lane for display math, figures and tables. */
   measure?: { text?: string; wide?: string };
+  /** The built-in keys dialog (? opens it). A site with its own legend turns it off and listens for outback:help. */
+  help?: boolean;
 }
 const {
   title, description = '', cursor = {}, bodyClass = '', measure = {}, icon = {},
@@ -34,6 +36,7 @@ const {
   },
   fonts = {},
   preview = {},
+  help = true,
 } = Astro.props;
 // absolute addresses for previews and the canonical link need `site` in astro.config
 // pages are linked without a trailing slash (/Defects+Gauging), so the canonical address is too
@@ -79,7 +82,7 @@ const vars = Object.entries(palette).map(([k, [l, d]]) => `--${k}:light-dark(${l
   <slot />
   <!-- a paragraph that opens with a quote mark hangs it in the margin (not inside a boxed quote), so the letters line up (Safari does this itself) -->
   <script is:inline>if(!CSS.supports('hanging-punctuation','first'))for(const e of document.querySelectorAll('.note>p,.note>:is(ul,ol)>li')){const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n=w.nextNode();while(n&&!n.data.trim())n=w.nextNode();const m=n&&/^(\s*)([“‘"'«])/.exec(n.data);if(!m||n.parentElement.closest('code,mjx-container'))continue;const s=document.createElement('span');s.className='hang';s.textContent=m[2];n.data=n.data.slice(m[0].length);n.before(s);document.fonts.ready.then(()=>{s.style.marginLeft=-s.getBoundingClientRect().width+'px'})}</script>
-  <Keys />
+  <Keys help={help} />
   {cursor !== false && <LiquidCursor {...cursor} />}
 </body>
 </html>

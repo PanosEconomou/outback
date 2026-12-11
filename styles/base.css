@@ -27,6 +27,7 @@ a { color: inherit; text-decoration: none; }
 button, input { font: inherit; color: inherit; }
 ::selection { background: var(--wash); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.ink-kbd :is(a[href], button):focus-visible { outline-color: transparent; }   /* the ink has wrapped it (client/cursor.js) */
 kbd {
   font: 500 12px/1.4 var(--font-mono); color: var(--ink); background: var(--card);
   border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--radius-sm);

@@ -207,7 +207,7 @@ function sectionJump(d) {
 function inBook() { return bookOpen() && (isOverlay || sel || (Q && document.activeElement === Q) || !article); }
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (!help.hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); help.hidden = true; } return; }
+  if (help && !help.hidden) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); help.hidden = true; } return; }
   if (Q && document.activeElement === Q) {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault(); Q.blur();
@@ -220,7 +220,7 @@ document.addEventListener('keydown', (e) => {
   const book_ = inBook();
   const act = {
     '/': () => { openBook(null, () => { Q?.focus(); Q?.select(); }); },
-    '?': () => { help.hidden = false; },
+    '?': () => (help ? (help.hidden = false) : dispatchEvent(new CustomEvent('outback:help'))),   // no dialog: the site's own legend
     d: () => toggleTheme(),
     c: () => openBook('contents'),
     i: () => openBook('index'),
@@ -245,12 +245,12 @@ document.addEventListener('keydown', (e) => {
 // ---- clicks
 document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-open]');
-  if (o) { e.preventDefault(); o.dataset.open === 'help' ? (help.hidden = false) : openBook(o.dataset.open); return; }
+  if (o) { e.preventDefault(); o.dataset.open === 'help' ? (help ? (help.hidden = false) : dispatchEvent(new CustomEvent('outback:help'))) : openBook(o.dataset.open); return; }
   if (e.target.closest('[data-close]')) { closeBook(); return; }
   const j = e.target.closest('[data-jump]');
   if (j) { e.preventDefault(); jump(j.dataset.jump); }
 });
-help.addEventListener('click', (e) => { if (e.target === help) help.hidden = true; });
+help?.addEventListener('click', (e) => { if (e.target === help) help.hidden = true; });
 
 // ---- other pages can ask for a search: dispatchEvent(new CustomEvent('outback:search', { detail: 'boson' }))
 addEventListener('outback:search', (e) => openBook(null, () => {

@@ -1,7 +1,8 @@
 ---
 // Keyboard help dialog + the keyboard/search behaviour (client/keys.js).
+const { help = true } = Astro.props;
 ---
-<div class="help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+{help && <div class="help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div>
     <h3 id="helpTitle">Keys</h3>
     <dl>
@@ -23,7 +24,7 @@
       <dt><kbd>Enter</kbd></dt><dd>Open (an “also here” entry jumps to its home)</dd>
     </dl>
   </div>
-</div>
+</div>}
 <script>
   import '../client/keys.js';
 </script>

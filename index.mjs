@@ -63,7 +63,7 @@ export default function outback(opts = {}) {
         updateConfig({
           markdown: {
             processor: unified({
-              smartypants: false,
+              smartypants: o.smartypants ?? false,   // curly quotes and dashes in prose: the blog turns them on
               remarkPlugins: [remarkMath, [remarkNotes, { contentRoot, assets: '/' + o.assets }], remarkStatements],
               rehypePlugins: [[rehypeMathjax, o.math], rehypeToc],
             }),

@@ -321,7 +321,7 @@ export function startInk(svg) {
       if (!seen) { seen = true; show(true); ppx = px; ppy = py; snapTo(px, py); }
       else if (out) { const [ox, oy] = beyond(px, py); ppx = ox; ppy = oy; snapTo(ox, oy); size = 0.85; }   // back in: it slides in from that edge
       out = false; clearTimeout(outT);
-      sizeTo = 1; kbd = false; lastHit = performance.now();
+      sizeTo = 1; if (kbd) document.documentElement.classList.remove('ink-kbd'); kbd = false; lastHit = performance.now();
       hit(e.target);
     }
   };
@@ -332,6 +332,15 @@ export function startInk(svg) {
   addEventListener('outback:select', (e) => {
     if (!fine) return;
     kbd = !!e.detail; setTarget(e.detail ? usable(e.detail) : null);
+  });
+  // Tabbing (or any keyboard focus): the ink wraps the focused link or button, as if you had pointed at it
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (!fine || !el?.matches?.(TARGETS) || !el.matches(':focus-visible')) return;
+    kbd = true; setTarget(usable(el)); document.documentElement.classList.toggle('ink-kbd', !!target);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (kbd && !e.relatedTarget) { setTarget(null); document.documentElement.classList.remove('ink-kbd'); }
   });
   addEventListener('pointerdown', (e) => {
     px = e.clientX; py = e.clientY; pressTo = 0.8; pressAt = performance.now();   // squeezed while held (and at least a moment)
@@ -410,6 +419,7 @@ export function startInk(svg) {
     // the fluid's feed-forward wants the pointer's velocity now: a slow average keeps pushing the drop
     // on after the pointer stops, past it, and it creeps back
     fvx += ((px - ppx) / dt - fvx) * Math.min(1, dt * FVR); fvy += ((py - ppy) / dt - fvy) * Math.min(1, dt * FVR);
+    if (!Number.isFinite(mvx + mvy + fvx + fvy + lean + bm + bmV)) { mvx = mvy = fvx = fvy = lean = bm = bmV = 0; }   // a bad step never sticks
     ppx = px; ppy = py;
     const helpOpen = help && !help.hidden;
     size += ((helpOpen ? 0 : sizeTo) - size) * Math.min(1, dt * 10);
@@ -562,12 +572,13 @@ export function startInk(svg) {
 
   let last = performance.now(), frameDt = 1 / 60, fluidFrame = -1;
   function frame(now) {
-    frameDt = Math.min(0.1, (now - last) / 1000);
+    frameDt = Math.max(0.001, Math.min(0.1, (now - last) / 1000));   // (a frame can be stamped before `last`: never zero or back in time)
     const dt = Math.min(0.033, frameDt); last = now;
     lineFrame++;
     const sub = fluidNow ? 1 : 3;   // the fluid takes its own small steps
     if (reduce) { step(1 / 60); for (const p of pts) { p.x = p.tx; p.y = p.ty; p.vx = p.vy = 0; } }
     else for (let i = 0; i < sub; i++) step(dt / sub);
+    { const q = fluidNow ? fpts[0] : pts[0]; if (!q || !Number.isFinite(q.x + q.y)) { fluidNow = false; snapTo(px, py); } }   // never draw (or keep) a broken shape
     const shown = !fluidNow ? pts : fScale < 0.999 ? fpts.map((p) => ({ x: fcx + (p.x - fcx) * fScale, y: fcy + (p.y - fcy) * fScale })) : fpts;
     const ga = target || size < 0.02 ? 0 : Math.max(0, go) * press;   // the arrow, scaled in with the swell (and the click)
     // (the I-beam is drawn on top too, over the letters, as a text cursor is)
