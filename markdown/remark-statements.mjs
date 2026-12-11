@@ -56,8 +56,9 @@ export default function remarkStatements() {
     visit(tree, 'blockquote', (bq) => {
       const p = bq.children?.[0];
       const lab = p?.type === 'paragraph' && labelOf(p);
+      if (!lab) return;   // an unlabelled one is a quote, and stays a <blockquote>
       bq.data = { ...(bq.data || {}), hName: 'aside', hProperties: { className: ['aside'] } };
-      if (lab) replaceLabel(p, 'aside-label', nice(lab.kind));
+      replaceLabel(p, 'aside-label', nice(lab.kind));
     });
 
     const walk = (parent) => {
