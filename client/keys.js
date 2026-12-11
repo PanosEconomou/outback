@@ -211,8 +211,11 @@ document.addEventListener('keydown', (e) => {
   if (Q && document.activeElement === Q) {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault(); Q.blur();
-      const first = items(section)[0] || items(section === 'contents' ? 'index' : 'contents')[0];
+      const pool = items(section).length ? items(section) : items(section === 'contents' ? 'index' : 'contents');
+      // a match that contains what you typed beats one that only spells it out letter by letter
+      const lq = q.toLowerCase(), first = (lq && pool.find((el) => (el.dataset.q || el.textContent).toLowerCase().includes(lq))) || pool[0];
       select(first || null);
+      if (e.key === 'Enter' && first && q) activate();   // typed and pressed Enter: go to the first match
     }
     return;
   }
@@ -237,7 +240,7 @@ document.addEventListener('keydown', (e) => {
     l: () => book_ && side(1),
     g: () => (book_ ? select(items(section)[0]) : glideTo(0, window)),
     G: () => (book_ ? select(items(section).at(-1)) : glideTo(maxY(window), window)),
-    Enter: () => book_ && sel && activate(),
+    Enter: book_ && sel ? () => activate() : null,   // otherwise Enter is the browser's: follow the focused link
   }[e.key];
   if (act) { e.preventDefault(); act(); }
 });

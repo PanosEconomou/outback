@@ -19,10 +19,10 @@
 html { background: var(--bg); color-scheme: light dark; scroll-padding-top: 24px; }
 body {
   margin: 0; color: var(--ink); /* no background: the page ground is on html, so the cursor's ink layer shows */
-  font: 400 18px/1.6 var(--font-text); font-optical-sizing: auto;
+  font: 400 19px/1.65 var(--font-text);   /* a touch larger and looser than 18/1.6: room to breathe */ font-optical-sizing: auto;
   -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility;
 }
-@media (max-width: 600px) { body { font-size: 17px; } }
+@media (max-width: 600px) { body { font-size: 17.5px; } .note { padding-inline: 24px; } }
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; color: inherit; }
 ::selection { background: var(--wash); color: var(--ink); }
@@ -81,7 +81,7 @@ kbd {
 .note h1 { font-size: clamp(32px, 5.5vw, 40px); line-height: 1.1; margin-block: 4px 24px; letter-spacing: -.005em; }
 .note h2 { font-size: clamp(24px, 3.4vw, 27px); line-height: 1.2; margin-block: 44px 10px; }
 .note h3 { font: italic 600 22px/1.3 var(--font-display); margin-block: 30px 6px; }
-.note p { margin-block: 0 16px; }
+.note p { margin-block: 0 18px; }
 .note ul, .note ol { margin-block: 0 16px; padding-inline-start: 1.4em; }
 .note li { margin: .25em 0; }
 .note li::marker { color: var(--mute); }
