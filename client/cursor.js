@@ -61,7 +61,12 @@ export function startInk(svg) {
     for (const host of document.querySelectorAll('[data-ink-surface]')) {
       const s = svg.cloneNode(true); s.removeAttribute('data-ink');
       host.prepend(s);
-      layers.push(layer(s, host, layers.length));
+      const l = layer(s, host, layers.length);
+      // a see-through surface inside another one adds nothing (the outer copy shows through it), and
+      // every copy repaints its stacking context: so it is left blank (the Notebook's book in its sheet)
+      const bg = getComputedStyle(host), clear = /rgba\(.*,\s*0\)|transparent/.test(bg.backgroundColor) && bg.backgroundImage === 'none';
+      l.idle = clear && !!host.parentElement?.closest('[data-ink-surface]');
+      layers.push(l);
     }
   }
   collect();
@@ -85,9 +90,13 @@ export function startInk(svg) {
   // round buttons pull the drop in and merge with it: the Notebook's disc, or anything marked data-pull
   const PULLS = '[data-disc], [data-pull]';
   const round = (el) => !!el?.matches?.(PULLS);
+  // (the page's round buttons and titles, looked up at most every half second: a search of a long
+  // page on every pointer move was most of the cost of moving on the Notebook's home page)
+  const found = {};
+  const all = (sel) => { const c = found[sel], now = performance.now(); if (c && now - c.t < 500) return c.els; const els = [...document.querySelectorAll(sel)]; found[sel] = { t: now, els }; return els; };
   function nearestPull() {
     let best = null;
-    for (const el of document.querySelectorAll(PULLS)) {
+    for (const el of all(PULLS)) {
       if (el.offsetWidth < 30) continue;   // the thin phone tab doesn't pull
       const q = el.getBoundingClientRect(), dx = q.left + q.width / 2 - px, dy = q.top + q.height / 2 - py, d = Math.hypot(dx, dy);
       if (!best || d < best.d) best = { el, q, dx, dy, d };
@@ -155,9 +164,12 @@ export function startInk(svg) {
     lineCache.set(el, { f: lineFrame, r });
     return r;
   }
+  let lureEls = [], lureFrame = -1, lureBest = null;
   function nearestLure() {
+    if (lureFrame === lineFrame) return lureBest;   // (once a frame: the substeps share it)
+    lureFrame = lineFrame;
     let best = null; lures = [];
-    for (const el of document.querySelectorAll(LURES)) {
+    for (const el of lureEls) {
       const q = el.getBoundingClientRect();
       if (!q.width || q.bottom < -LQ.range || q.top > innerHeight + LQ.range) continue;
       const nx = Math.max(q.left, Math.min(px, q.right)), ny = Math.max(q.top, Math.min(py, q.bottom));
@@ -165,7 +177,7 @@ export function startInk(svg) {
       if (!best || d < best.d) best = { dx, dy, d, q };
       if (d < LQ.range) lures.push({ q, d, el });
     }
-    return best;
+    return (lureBest = best);
   }
   let lastL = null, fluidNow = false;        // the nearest title last step; whether the drop is fluid now
   // A fluid drop smaller than FMIN (appearing, over prose, fading out) is simulated at FMIN and drawn
@@ -311,6 +323,7 @@ export function startInk(svg) {
   // the page can move under a still pointer (scrolling, search filtering the lists): look again
   let lastHit = 0;
   function rehit() {
+    lureEls = all(LURES);   // (the titles there are now, for nearestLure)
     if (!seen || kbd) return;
     lastHit = performance.now();
     hit(document.elementFromPoint(px, py));
@@ -353,8 +366,8 @@ export function startInk(svg) {
   });
   addEventListener('pointerup', (e) => {
     if (beamKeep) { beamKeep = false; requestAnimationFrame(rehit); }
-    setTimeout(() => { pressTo = 1; }, Math.max(0, 90 - (performance.now() - pressAt)));   // and let go it springs back past round
-    if (e.pointerType !== 'mouse') setTimeout(() => { setTarget(null); sizeTo = 0; }, 450);
+    setTimeout(() => { pressTo = 1; wake(); }, Math.max(0, 90 - (performance.now() - pressAt)));   // and let go it springs back past round
+    if (e.pointerType !== 'mouse') setTimeout(() => { setTarget(null); sizeTo = 0; wake(); }, 450);
   });
   // Off the window, the drop slips over the edge it left by (just past it, so the edge cuts it),
   // and dries up there if you stay away; back in, it slides in from wherever you come back.
@@ -367,7 +380,7 @@ export function startInk(svg) {
     setTarget(null); beam = 0; beamKeep = false;
     if (!seen || kbd) { sizeTo = 0; return; }
     out = true; [px, py] = beyond(px, py);
-    clearTimeout(outT); outT = setTimeout(() => { if (out) sizeTo = 0; }, 260);
+    clearTimeout(outT); outT = setTimeout(() => { if (out) { sizeTo = 0; wake(); } }, 260);
   });
   // Copying: the selection soaks into the page (a darker wash that sinks and fades) and the drop gives a pulse.
   addEventListener('copy', () => {
@@ -592,30 +605,56 @@ export function startInk(svg) {
     art += ((target || kbd || size < 0.02 ? 0 : artTo) - art) * Math.min(1, dt * 25);
     if (ga > 0.02 || beamNow || art > 0.02 || topOn) {
       topOn = ga > 0.02 || beamNow || art > 0.02;
-      top.style.opacity = !topOn ? '0' : Math.max(beamNow ? Math.min(1, Math.max(0, bm) * 1.5) : 0, Math.min(1, Math.max(0, go) * 1.6), art).toFixed(3);
-      topDrop.setAttribute('d', topOn ? pathData(shown) : '');
-      topArrow.setAttribute('transform', topOn ? `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${ga.toFixed(3)})` : 'scale(0)');
+      put(top.style, 'opacity', !topOn ? '0' : Math.max(beamNow ? Math.min(1, Math.max(0, bm) * 1.5) : 0, Math.min(1, Math.max(0, go) * 1.6), art).toFixed(3));
+      attr(topDrop, 'd', topOn ? pathData(shown) : '');
+      attr(topArrow, 'transform', topOn ? `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${ga.toFixed(3)})` : 'scale(0)');
     }
     const d = size < 0.02 && !target ? '' : pathData(shown), pd = pool ? pathData(pool.pts) : '';
+    // the drop's box this frame (a copy whose surface it doesn't touch is left blank, not redrawn)
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    if (d) for (const p of shown) { if (p.x < bx0) bx0 = p.x; if (p.x > bx1) bx1 = p.x; if (p.y < by0) by0 = p.y; if (p.y > by1) by1 = p.y; }
     for (const l of layers) {
       if (l.host) {
         if (l.host.hidden) continue;
-        const r = l.host.getBoundingClientRect(), s = l.svg.getBoundingClientRect();
+        if (l.idle) { attr(l.drop, 'd', ''); continue; }
+        const r = l.host.getBoundingClientRect();
+        if (!pd && (!d || bx1 < r.left - 4 || bx0 > r.right + 4 || by1 < r.top - 4 || by0 > r.bottom + 4)) { attr(l.drop, 'd', ''); continue; }
+        const s = l.svg.getBoundingClientRect();
         // inside a transformed element (a card growing on hover) the fixed svg is laid out in that
         // element and scaled with it: a viewBox equal to its box on screen maps it back to the
         // viewport, and the clip is converted into its own, unscaled box
         const moved = Math.abs(s.left) > 0.5 || Math.abs(s.top) > 0.5 || Math.abs(s.width - innerWidth) > 0.5 || Math.abs(s.height - innerHeight) > 0.5;
-        if (moved) { l.svg.setAttribute('viewBox', `${s.left} ${s.top} ${s.width} ${s.height}`); l.svg.setAttribute('preserveAspectRatio', 'none'); l.vb = true; }
-        else if (l.vb) { l.svg.removeAttribute('viewBox'); l.vb = false; }
+        if (moved) { attr(l.svg, 'viewBox', `${s.left} ${s.top} ${s.width} ${s.height}`); attr(l.svg, 'preserveAspectRatio', 'none'); l.vb = true; }
+        else if (l.vb) { l.svg.removeAttribute('viewBox'); l.svg.removeAttribute('preserveAspectRatio'); delete l.svg._a; l.vb = false; }
         const kx = innerWidth / (s.width || 1), ky = innerHeight / (s.height || 1);
         // (a pixel past the surface's edge: where the drop crosses it, the surface's antialiased edge
         // and the clip's would otherwise both let the paper through, a light hairline)
-        l.svg.style.clipPath = `inset(${Math.max(0, (r.top - s.top) * ky - 1)}px ${Math.max(0, (s.right - r.right) * kx - 1)}px ${Math.max(0, (s.bottom - r.bottom) * ky - 1)}px ${Math.max(0, (r.left - s.left) * kx - 1)}px)`;
+        put(l.svg.style, 'clipPath', `inset(${Math.max(0, (r.top - s.top) * ky - 1)}px ${Math.max(0, (s.right - r.right) * kx - 1)}px ${Math.max(0, (s.bottom - r.bottom) * ky - 1)}px ${Math.max(0, (r.left - s.left) * kx - 1)}px)`);
       }
-      l.drop.setAttribute('d', d);
-      if (pd || l.pool.getAttribute('d')) { l.pool.setAttribute('d', pd); l.clip.setAttribute('d', pd); l.inn.setAttribute('d', pd ? d : ''); }
+      attr(l.drop, 'd', d);
+      if (pd || l.pool.getAttribute('d')) { attr(l.pool, 'd', pd); attr(l.clip, 'd', pd); attr(l.inn, 'd', pd ? d : ''); }
     }
+    // Asleep when still: once nothing drawn has changed for a while (pointer at rest, every spring
+    // settled, no pool pouring), the loop stops asking for frames, and the page does no work at all
+    // until something happens (wake(): any pointer, key, scroll or resize, or a timer of ours).
+    const sig = `${d}|${pd}|${topOn ? topDrop.getAttribute('d') + top.style.opacity + topArrow.getAttribute('transform') : ''}`;
+    quiet = sig === lastSig && !pool ? quiet + 1 : 0; lastSig = sig;
+    if (quiet > 30) { asleep = true; return; }
     requestAnimationFrame(frame);
   }
+  // (writes that don't change anything still cost a style or paint pass: skip them)
+  function attr(el, k, v) { const c = (el._a ||= {}); if (c[k] !== v) { c[k] = v; el.setAttribute(k, v); } }
+  function put(style, k, v) { if (style[k] !== v) style[k] = v; }
+  let quiet = 0, lastSig = '', asleep = false;
+  function wake() {
+    quiet = 0;
+    if (!asleep) return;
+    asleep = false; last = performance.now();
+    requestAnimationFrame(frame);
+  }
+  for (const ev of ['pointermove', 'pointerover', 'pointerdown', 'pointerup', 'pointerleave', 'pointerenter', 'wheel', 'scroll', 'resize', 'keydown', 'keyup', 'focusin', 'focusout', 'input', 'copy', 'dragend', 'transitionstart', 'animationstart', 'pageshow', 'visibilitychange'])
+    addEventListener(ev, wake, { capture: true, passive: true });
+  for (const ev of ['outback:pool', 'outback:select', 'outback:surface', 'outback:tune', 'outback:help']) addEventListener(ev, wake);
+  rehit();
   requestAnimationFrame(frame);
 }
