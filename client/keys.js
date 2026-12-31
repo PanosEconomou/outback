@@ -228,7 +228,9 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault(); Q.blur();
       const pool = items(section).length ? items(section) : items(section === 'contents' ? 'index' : 'contents');
       // a match that contains what you typed beats one that only spells it out letter by letter
-      const lq = q.toLowerCase(), first = (lq && pool.find((el) => (el.dataset.q || el.textContent).toLowerCase().includes(lq))) || pool[0];
+      // (in either part of the book: "bialgebra" is found in the index even when the contents match too)
+      const lq = q.toLowerCase(), has = (el) => (el.dataset.q || el.textContent).toLowerCase().includes(lq);
+      const first = (lq && (pool.find(has) || items('contents').find(has) || items('index').find(has))) || pool[0];
       select(first || null);
       if (e.key === 'Enter' && first && q) activate();   // typed and pressed Enter: go to the first match
     }

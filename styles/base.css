@@ -134,6 +134,13 @@ kbd {
 .stmt::after, .aside::after { clip-path: circle(var(--ink-r, 0px) at var(--ink-x, 50%) var(--ink-y, 50%)); }
 .stmt::after { background: var(--wash); }
 .stmt[data-kind="definition"] strong { color: var(--accent); }   /* the word being defined */
+/* arriving from the index: the statement sits a little way down the screen, its ground deep for a
+   moment, then settling */
+.note [id^="term-"] { scroll-margin-top: 22vh; }
+.note .stmt:is(:target, :has(:target))::before { animation: stmt-arrive 2.2s ease-out .25s both; }
+.note .stmt :target { background: none; box-shadow: none; }
+@keyframes stmt-arrive { from { background: var(--wash); } }
+@media (prefers-reduced-motion: reduce) { .note .stmt:is(:target, :has(:target))::before { animation: none; } }
 .stmt > :last-child { margin-bottom: 14px; }
 @media (max-width: 600px) { .stmt { margin-inline: -12px; padding-inline: 12px; } }
 .stmt-label { font: italic 600 1em/1 var(--font-display); color: var(--accent); margin-inline-end: .35em; }

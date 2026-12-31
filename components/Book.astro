@@ -89,7 +89,7 @@ const letters = [...new Set(terms.map((t) => t.letter))];
             <span class:list={['w', { named: t.named }]} set:html={t.html} />
             <span class="lead"></span>
             <span class="locs">{t.locs.map((l, i) => (
-              <>{i > 0 && ', '}<a href={l.note.url} title={l.note.title + (l.heading && l.heading !== l.note.title ? ' — ' + l.heading : '')}>{l.note.num}</a></>
+              <>{i > 0 && ', '}<a href={l.anchor ? `${l.note.url}#${l.anchor}` : l.note.url} title={l.note.title + (l.heading && l.heading !== l.note.title ? ' — ' + l.heading : '')}>{l.note.num}</a></>
             ))}</span>
           </div>
         ))}

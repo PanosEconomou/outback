@@ -8,6 +8,7 @@
 //   $$\begin{equation}\tag*{$\Box$}\end{equation}$$  → a small ∎ at the right
 //   > **<u>Observation:</u>** …   → <aside class="aside"> with its label on its own line
 import { visit } from 'unist-util-visit';
+import { anchorOf } from './anchor.mjs';
 
 const FORMAL = new Set(['definition', 'theorem', 'proposition', 'lemma', 'corollary']);
 const RUNIN = new Set(['example', 'examples', 'remark', 'note', 'exercise', 'notation', 'observation']);
@@ -61,6 +62,37 @@ export default function remarkStatements() {
       replaceLabel(p, 'aside-label', nice(lab.kind));
     });
 
+    // Where the index links to (markdown/anchor.mjs): a definition's defined words (bold, else
+    // underlined) carry their own ids; a named result's id goes on the statement. First one wins.
+    const used = new Set();
+    const take = (a) => (a && a !== 'term-' && !used.has(a) ? (used.add(a), a) : null);
+    // (the words' text with their maths in it, as the Markdown has it: **$A$-module** → term-a-module)
+    const raw = (n) => n.type === 'inlineMath' ? `$${n.value}$` : n.value != null ? n.value : (n.children || []).map(raw).join('');
+    const anchor = (group, kind, props) => {
+      const kids = group[0].children.slice(1);
+      if (kind === 'definition') {
+        // the defined words can come after a displayed equation, in the statement's next paragraph
+        const paras = group.filter((g) => g.type === 'paragraph').map((g, i) => (i ? g.children : kids));
+        let any = false;
+        for (const ks of paras) for (const k of ks) if (k.type === 'strong') {
+          const a = take(anchorOf(raw(k).trim())); any = true;
+          if (a) k.data = { ...(k.data || {}), hProperties: { ...(k.data?.hProperties || {}), id: a } };
+        }
+        // no bold: the underlined words are the defined ones (each <u> takes its own id)
+        if (!any) for (const ks of paras) for (let j = 0; j < ks.length; j++) {
+          if (ks[j].type !== 'html' || !/^<u>$/i.test(ks[j].value)) continue;
+          const e = ks.findIndex((k, x) => x > j && k.type === 'html' && /^<\/u>$/i.test(k.value));
+          if (e < 0) break;
+          const a = take(anchorOf(ks.slice(j + 1, e).map(raw).join('').trim()));
+          if (a) ks[j].value = `<u id="${a}">`;
+          j = e;
+        }
+      } else {
+        const m = kids.map(text).join('').match(/^\s*\(\s*([^)\n]{2,80}?)\s*\)/);
+        const a = m && take(anchorOf(m[1].trim()));
+        if (a) props.id = a;
+      }
+    };
     const walk = (parent) => {
       const kids = parent.children || [];
       const out = [];
@@ -80,10 +112,20 @@ export default function remarkStatements() {
           if (m.type === 'list' || continues(m)) { group.push(m); i++; continue; }
           break;
         }
-        out.push({ type: 'stmt', data: { hName: 'section', hProperties: { className: ['stmt'], dataKind: lab.kind } }, children: group });
+
+        const props = { className: ['stmt'], dataKind: lab.kind };
+        anchor(group, lab.kind, props);
+        out.push({ type: 'stmt', data: { hName: 'section', hProperties: props }, children: group });
       }
       parent.children = out;
     };
     walk(tree);
+    // a defined word the index found in the definition's block but past where its statement ends on
+    // the page (after a displayed equation, say): any bold word left claims its anchor too
+    visit(tree, 'strong', (k) => {
+      if (k.data?.hProperties?.id) return;
+      const a = take(anchorOf(raw(k).trim()));
+      if (a) k.data = { ...(k.data || {}), hProperties: { ...(k.data?.hProperties || {}), id: a } };
+    });
   };
 }

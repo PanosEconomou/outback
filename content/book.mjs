@@ -25,6 +25,8 @@ const handleOf = (id) => id.split('/').pop().replace(/[_-]+/g, ' ');
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // ---- index terms
+import { anchorOf } from '../markdown/anchor.mjs';
+
 const LABEL = /\*\*<u>\*?(Definition|Defintion|Theorem|Proposition|Lemma|Corollary)\*?:?\*?<\/u>\*\*/i;
 const BOLD = /(\$[^$\n]{1,40}\$)?\*\*([^*\n]{1,80}?)\*\*(\$[^$\n]{1,20}\$)?/g;
 const UNDER = /<u>([^<\n]{1,80})<\/u>/g;
@@ -42,15 +44,16 @@ function termsOf(body) {
     let rest = para.slice(m.index + m[0].length);
     const cut = rest.indexOf('**<u>'); if (cut >= 0) rest = rest.slice(0, cut);
     if (kind.startsWith('def')) {
-      let found = [...rest.matchAll(BOLD)].map((x) => (x[1] || '') + x[2].trim() + (x[3] || ''));
-      if (!found.length) found = [...rest.matchAll(UNDER)].map((x) => x[1].trim());
+      // (each with the anchor of the word as the page has it: the bold text alone, before trimming)
+      let found = [...rest.matchAll(BOLD)].map((x) => ({ t: (x[1] || '') + x[2].trim() + (x[3] || ''), a: anchorOf(x[2].trim()) }));
+      if (!found.length) found = [...rest.matchAll(UNDER)].map((x) => ({ t: x[1].trim(), a: anchorOf(x[1].trim()) }));
       found = found
-        .map((f) => f.replace(/[\s.,:;]+$/, '').replace(/\s+(of|in|over|on|for|to|by|under|with)$/, '').trim())
-        .filter((f) => f.length > 1 && !/^(note|example)/i.test(f));
-      for (const t of found) out.push({ t, def: true, heading });
+        .map((f) => ({ ...f, t: f.t.replace(/[\s.,:;]+$/, '').replace(/\s+(of|in|over|on|for|to|by|under|with)$/, '').trim() }))
+        .filter((f) => f.t.length > 1 && !/^(note|example)/i.test(f.t));
+      for (const f of found) out.push({ t: f.t, def: true, heading, anchor: f.a });
     } else {
       const nm = rest.match(NAMED);
-      if (nm) out.push({ t: nm[1].trim().replace(/\*+$/, '').trim(), def: false, heading });
+      if (nm) { const t = nm[1].trim().replace(/\*+$/, '').trim(); out.push({ t, def: false, heading, anchor: anchorOf(t) }); }
     }
   }
   return out;
@@ -119,7 +122,7 @@ export function buildBook(entries, { names = {}, alsoHere = 2 } = {}) {
       const g = groups.get(key);
       g.forms.set(x.t, (g.forms.get(x.t) || 0) + 1);
       if (x.def) g.named = false;
-      if (!g.notes.has(n.id)) g.notes.set(n.id, { note: n, heading: x.heading });
+      if (!g.notes.has(n.id)) g.notes.set(n.id, { note: n, heading: x.heading, anchor: x.anchor });
     }
   }
   const terms = [...groups.values()].map((g) => ({
