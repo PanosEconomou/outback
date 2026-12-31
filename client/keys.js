@@ -4,6 +4,7 @@
 //   book:      j k  entries · h l  columns · J K  chapters / letters · g G · Enter
 // Single letters never fire while a text field has focus.
 import { fuzzy } from './fuzzy.js';
+import { shelf } from './shelf.js';
 
 const book = document.getElementById('book');
 const help = document.getElementById('help');
@@ -13,6 +14,7 @@ let Q, T, I, count, opener = null;
 function bind() {
   Q = document.getElementById('q'); T = document.getElementById('toc');
   I = document.getElementById('idx'); count = document.getElementById('count');
+  shelf.attach(I);
   if (Q && !Q.dataset.bound) {
     Q.dataset.bound = '1';
     Q.addEventListener('input', () => { q = Q.value.trim().toLowerCase(); select(null); filter(); });
@@ -117,6 +119,7 @@ function fit(el, lines, perCol, max, width) {
 }
 function filter() {
   if (!T || !I) return;
+  if (q) shelf.pause('search', true);   // every entry whole while it might be shown
   let shownRows = 0, shownTerms = 0, rowsAll = 0, chapters = 0;
   for (const ch of T.querySelectorAll('.chapter')) {
     let any = false;
@@ -133,6 +136,7 @@ function filter() {
   fit(T, q && rowsAll + chapters * 1.5, 8, 3, 380);
   fit(I, q && shownTerms + seen.size, 7, 4, 300);
   count.textContent = q ? `${shownRows} notes · ${shownTerms} terms` : '';
+  if (!q) shelf.pause('search', false);
 }
 
 // ---- selection inside the book

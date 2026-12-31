@@ -190,10 +190,10 @@ kbd {
   columns: 3 300px; column-gap: var(--space-7); column-rule: 1px solid var(--line);
   padding: 24px var(--book-pad) 40px;
 }
-/* The contents and the index are long (thousands of links between them): while one is off screen the
-   browser skips laying it out, painting it and hit-testing it, which is what made moving over the
-   other one slow. "auto" keeps each one's real height once it has been drawn. */
-.cols, .icols { content-visibility: auto; contain-intrinsic-size: auto 2400px; }
+/* While the contents are off screen, Chromium skips laying them out, painting and hit-testing them.
+   "auto" keeps their real height once drawn. (Safari doesn't spare them its per-frame work, so the
+   much longer index is shelved instead: client/shelf.js.) */
+.cols { content-visibility: auto; contain-intrinsic-size: auto 2400px; }
 .chapter { margin-bottom: var(--space-6); }
 .cols.few .chapter { break-inside: avoid; }   /* a few search results: a chapter stays with its notes (client/keys.js fit) */
 .ch { display: flex; align-items: baseline; gap: 0; margin: 0 0 8px; padding-top: 6px; break-inside: avoid-column; break-after: avoid; }
