@@ -206,9 +206,12 @@ kbd {
   margin: 0 calc(-1 * var(--space-2)); padding: 2px var(--space-2);
   border-radius: var(--radius-pill); font-size: 14.5px; line-height: 1.5; break-inside: avoid;
 }
-.row .num { flex: none; width: 2.6em; font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums; position: relative; }
+.row .num { flex: none; width: 2.6em; font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.row.here .num { position: relative; }   /* (only the current note's: a positioned element is a layer of its own in Safari, and the book has hundreds) */
 .row .t { flex: 0 1 auto; border-radius: var(--radius-pill); margin: 0 -6px; padding: 0 6px; }
-.row .lead, .term .lead { flex: 1 1 1.5em; min-width: 1em; border-bottom: 1.5px dotted var(--line); transform: translateY(-4px); }
+/* the dots sit 4px above the text's baseline: a 4px-tall leader with its dots along its top edge (a transform
+   would do it too, but makes each of the hundreds of leaders a layer of its own in Safari, and slow) */
+.row .lead, .term .lead { flex: 1 1 1.5em; min-width: 1em; height: 4px; border-top: 1.5px dotted var(--line); }
 .row .loc { flex: none; max-width: 45%; font-size: 12.5px; color: var(--mute); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row.visit .t { font-style: italic; color: var(--mute); }
 /* numbers on the right: title, leader, number, like page numbers in a book's contents.
