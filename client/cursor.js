@@ -273,7 +273,7 @@ export function startInk(svg) {
     else if (el) setTimeout(() => { if (target === el) el.classList.add('blob-on'); }, 80);
   }
   // the height of the character under (x, y), if it is selectable text (not a link, title or field)
-  const NOBEAM = 'input, textarea, select, [contenteditable], svg, mjx-container, .ink, [data-go]';
+  const NOBEAM = 'input, textarea, select, [contenteditable], svg, mjx-container, .ink, [data-go], .book';   // (the book is lists of links: no caret to look for, and the lookup is slow on a long page)
   function textAt(x, y, under) {
     if (!under?.closest || under.closest(TARGETS) || under.closest(LURES) || under.closest(NOBEAM)) return 0;
     let node, off;
