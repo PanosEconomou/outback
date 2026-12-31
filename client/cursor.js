@@ -598,6 +598,37 @@ export function startInk(svg) {
     return d + 'Z';
   }
 
+  // Statements and asides rest on a light ground; when the drop enters one, a deeper ground spreads
+  // out from it like ink soaking into the paper, and drains back towards where it left.
+  // (the circle's centre, radius: CSS --ink-x, --ink-y, --ink-r on the element; styles/base.css)
+  const GROUND = '.note .stmt, .note .aside';
+  const grounds = new Map();
+  let groundsBusy = false;
+  function soak(x, y, on, dt) {
+    groundsBusy = false;
+    if (!fine) return;
+    const grow = reduce ? 1 : 1 - Math.exp(-dt * 8), drain = reduce ? 1 : 1 - Math.exp(-dt * 11);
+    for (const el of all(GROUND)) {
+      let g = grounds.get(el);
+      if (!g && !on) continue;
+      const r = el.getBoundingClientRect();
+      if (!g) { if (r.bottom < 0 || r.top > innerHeight) continue; g = { r: 0, x: 0, y: 0, w: '' }; grounds.set(el, g); }
+      const lx = x - r.left, ly = y - r.top;
+      const hit = on && lx >= 0 && ly >= 0 && lx <= r.width && ly <= r.height;
+      const to = hit ? Math.hypot(Math.max(lx, r.width - lx), Math.max(ly, r.height - ly)) + 4 : 0;
+      if (hit || g.r > 0) { g.x = Math.min(Math.max(lx, 0), r.width); g.y = Math.min(Math.max(ly, 0), r.height); }
+      g.r += (to - g.r) * (to > g.r ? grow : drain);
+      if (Math.abs(to - g.r) < 0.4) g.r = to; else groundsBusy = true;
+      const w = `${g.r.toFixed(1)}|${g.x.toFixed(1)}|${g.y.toFixed(1)}`;
+      if (w !== g.w) {
+        g.w = w;
+        el.style.setProperty('--ink-r', `${g.r.toFixed(1)}px`);
+        el.style.setProperty('--ink-x', `${g.x.toFixed(1)}px`); el.style.setProperty('--ink-y', `${g.y.toFixed(1)}px`);
+      }
+      if (!g.r && !hit) grounds.delete(el);
+    }
+  }
+
   let last = performance.now(), frameDt = 1 / 60, fluidFrame = -1;
   function frame(now) {
     frameDt = Math.max(0.001, Math.min(0.1, (now - last) / 1000));   // (a frame can be stamped before `last`: never zero or back in time)
@@ -621,6 +652,7 @@ export function startInk(svg) {
     // the drop's box this frame (a copy whose surface it doesn't touch is left blank, not redrawn)
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     if (d) for (const p of shown) { if (p.x < bx0) bx0 = p.x; if (p.x > bx1) bx1 = p.x; if (p.y < by0) by0 = p.y; if (p.y > by1) by1 = p.y; }
+    soak((bx0 + bx1) / 2, (by0 + by1) / 2, !!d && !kbd && seen && !out && size > 0.3, dt);
     for (const l of layers) {
       if (l.host) {
         if (l.host.hidden) continue;
@@ -646,7 +678,7 @@ export function startInk(svg) {
     // settled, no pool pouring), the loop stops asking for frames, and the page does no work at all
     // until something happens (wake(): any pointer, key, scroll or resize, or a timer of ours).
     const sig = `${d}|${pd}|${topOn ? topDrop.getAttribute('d') + top.style.opacity + topArrow.getAttribute('transform') : ''}`;
-    quiet = sig === lastSig && !pool ? quiet + 1 : 0; lastSig = sig;
+    quiet = sig === lastSig && !pool && !groundsBusy ? quiet + 1 : 0; lastSig = sig;
     if (quiet > 30) { asleep = true; return; }
     requestAnimationFrame(frame);
   }

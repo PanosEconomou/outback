@@ -121,14 +121,19 @@ kbd {
 /* ---------- statements: Definition / Theorem / Proposition / Lemma / Corollary ---------- */
 .stmt {
   margin-block: 24px; max-width: calc(var(--measure, 36rem) + 2 * var(--space-4)); padding: 14px var(--space-4) 2px;
-  border-radius: var(--radius-lg); position: relative;
+  border-radius: 10px; corner-shape: squircle; position: relative;
 }
 /* Panel fills sit on a layer under the liquid cursor's ink (z-index -1), so the drop shows on top of
-   them and under their text. This only works while .note and its ancestors form no stacking context. */
-.stmt::before {
-  content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
-  background: var(--wash);
+   them and under their text. This only works while .note and its ancestors form no stacking context.
+   A light ground at rest (::before); where the drop is, a deeper one spreads out from it (::after,
+   a circle the cursor sizes: client/cursor.js soak) */
+.stmt::before, .stmt::after, .aside::before, .aside::after {
+  content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; corner-shape: inherit; pointer-events: none;
 }
+.stmt::before { background: color-mix(in srgb, var(--wash) 40%, var(--bg)); }
+.stmt::after, .aside::after { clip-path: circle(var(--ink-r, 0px) at var(--ink-x, 50%) var(--ink-y, 50%)); }
+.stmt::after { background: var(--wash); }
+.stmt[data-kind="definition"] strong { color: var(--accent); }   /* the word being defined */
 .stmt > :last-child { margin-bottom: 14px; }
 @media (max-width: 600px) { .stmt { margin-inline: -12px; padding-inline: 12px; } }
 .stmt-label { font: italic 600 1em/1 var(--font-display); color: var(--accent); margin-inline-end: .35em; }
@@ -143,7 +148,9 @@ kbd {
 .note blockquote > :last-child { margin-bottom: 0; }
 .note blockquote p:last-child:not(:first-child) { margin-top: 6px; font-style: normal; font-size: 15px; letter-spacing: .08em; font-variant-caps: all-small-caps; color: var(--mute); }
 /* an aside (> **Note:** …): a note, not a quote, so upright on a soft wash */
-.aside { margin-block: 24px; padding: 14px var(--space-4) 4px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--wash) 60%, var(--bg)); color: var(--ink); }
+.aside { position: relative; margin-block: 24px; padding: 14px var(--space-4) 4px; border-radius: 10px; corner-shape: squircle; color: var(--ink); }
+.aside::before { background: color-mix(in srgb, var(--wash) 20%, var(--bg)); }
+.aside::after { background: color-mix(in srgb, var(--wash) 60%, var(--bg)); }
 .aside > :last-child { margin-bottom: 12px; }
 .aside-label { display: block; font: italic 500 14.5px/1.3 var(--font-display); color: var(--mute); margin-bottom: 2px; }
 
