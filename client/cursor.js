@@ -494,7 +494,10 @@ export function startInk(svg) {
       a = Math.max(0.6, d + (w - d) * m); b = Math.max(0.6, d + (h - d) * m); r = Math.min(a, b); cx = px; cy = py;
     }
     // the fluid drop (client/sessile.js): free of targets, and turned on here
-    if (!target && !isBeam && !kbd && !reduce && (LQ.fluid === 'everywhere' || (LQ.fluid === 'titles' && lure > 0.02))) {
+    // (it becomes fluid only once it is drop-sized again: handed a whole row's outline, it would keep
+    // that row's area and swell into a blob before the next row took it; racing between rows, the
+    // shape-holding model carries it from one to the next)
+    if (!target && !isBeam && !kbd && !reduce && (LQ.fluid === 'everywhere' || (LQ.fluid === 'titles' && lure > 0.02)) && (fluidNow || compact(pts, cx, cy))) {
       // near titles only, the size eases in with nearness (a sudden jump would have to inflate at once)
       const sz = LQ.fluid === 'titles' ? 1 + (LQ.fSize - 1) * lure : LQ.fSize;
       const gw = 1 - Math.min(1, Math.max(0, go));   // as a button it neither grows near titles nor spreads onto them
@@ -579,6 +582,11 @@ export function startInk(svg) {
     }
     for (const p of pts) { p.x += p.vx * dt; p.y += p.vy * dt; }
   }
+  function compact(pts, cx, cy) {
+    let far = 0;
+    for (const p of pts) far = Math.max(far, Math.hypot(p.x - cx, p.y - cy));
+    return far < R * 2.6 * Math.max(1, size * rest * LQ.fSize * (1 + LQ.fGrow));
+  }
   function pathData(pts) {
     let d = '';
     const N = pts.length;
@@ -606,7 +614,7 @@ export function startInk(svg) {
     if (ga > 0.02 || beamNow || art > 0.02 || topOn) {
       topOn = ga > 0.02 || beamNow || art > 0.02;
       put(top.style, 'opacity', !topOn ? '0' : Math.max(beamNow ? Math.min(1, Math.max(0, bm) * 1.5) : 0, Math.min(1, Math.max(0, go) * 1.6), art).toFixed(3));
-      attr(topDrop, 'd', topOn ? pathData(shown) : '');
+      attr(topDrop, 'd', topOn ? pathData(shown) : ''); put(top.style, 'display', topOn ? '' : 'none');
       attr(topArrow, 'transform', topOn ? `translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(${ga.toFixed(3)})` : 'scale(0)');
     }
     const d = size < 0.02 && !target ? '' : pathData(shown), pd = pool ? pathData(pool.pts) : '';
@@ -616,9 +624,9 @@ export function startInk(svg) {
     for (const l of layers) {
       if (l.host) {
         if (l.host.hidden) continue;
-        if (l.idle) { attr(l.drop, 'd', ''); continue; }
+        if (l.idle) { attr(l.drop, 'd', ''); blank(l, true); continue; }
         const r = l.host.getBoundingClientRect();
-        if (!pd && (!d || bx1 < r.left - 4 || bx0 > r.right + 4 || by1 < r.top - 4 || by0 > r.bottom + 4)) { attr(l.drop, 'd', ''); continue; }
+        if (!pd && (!d || bx1 < r.left - 4 || bx0 > r.right + 4 || by1 < r.top - 4 || by0 > r.bottom + 4)) { attr(l.drop, 'd', ''); blank(l, true); continue; }
         const s = l.svg.getBoundingClientRect();
         // inside a transformed element (a card growing on hover) the fixed svg is laid out in that
         // element and scaled with it: a viewBox equal to its box on screen maps it back to the
@@ -631,7 +639,7 @@ export function startInk(svg) {
         // and the clip's would otherwise both let the paper through, a light hairline)
         put(l.svg.style, 'clipPath', `inset(${Math.max(0, (r.top - s.top) * ky - 1)}px ${Math.max(0, (s.right - r.right) * kx - 1)}px ${Math.max(0, (s.bottom - r.bottom) * ky - 1)}px ${Math.max(0, (r.left - s.left) * kx - 1)}px)`);
       }
-      attr(l.drop, 'd', d);
+      attr(l.drop, 'd', d); blank(l, !d && !pd);
       if (pd || l.pool.getAttribute('d')) { attr(l.pool, 'd', pd); attr(l.clip, 'd', pd); attr(l.inn, 'd', pd ? d : ''); }
     }
     // Asleep when still: once nothing drawn has changed for a while (pointer at rest, every spring
@@ -645,6 +653,9 @@ export function startInk(svg) {
   // (writes that don't change anything still cost a style or paint pass: skip them)
   function attr(el, k, v) { const c = (el._a ||= {}); if (c[k] !== v) { c[k] = v; el.setAttribute(k, v); } }
   function put(style, k, v) { if (style[k] !== v) style[k] = v; }
+  // an empty layer is taken out of the page (a full-window transparent layer still costs a browser
+  // compositing it every frame, Firefox especially), and put back when it has something to draw
+  function blank(l, empty) { if (l.empty !== empty) { l.empty = empty; l.svg.style.display = empty ? 'none' : ''; } }
   let quiet = 0, lastSig = '', asleep = false;
   function wake() {
     quiet = 0;
