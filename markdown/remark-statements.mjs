@@ -88,7 +88,7 @@ export default function remarkStatements() {
           j = e;
         }
       } else {
-        const m = kids.map(text).join('').match(/^\s*\(\s*([^)\n]{2,80}?)\s*\)/);
+        const m = kids.map(raw).join('').match(/^\s*\(\s*([^)\n]{2,80}?)\s*\)/);
         const a = m && take(anchorOf(m[1].trim()));
         if (a) props.id = a;
       }
