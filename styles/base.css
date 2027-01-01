@@ -29,9 +29,9 @@ button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 html.ink-kbd :is(a[href], button):focus-visible { outline-color: transparent; }   /* the ink has wrapped it (client/cursor.js) */
 kbd {
-  font: 500 12px/1.4 var(--font-mono); color: var(--ink); background: var(--card);
-  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--radius-sm);
-  padding: 0 5px; min-width: 1.6em; display: inline-block; text-align: center;
+  font: 500 12px/1 var(--font-mono); color: var(--mute); background: none;
+  border: 1px solid var(--line-strong, var(--line)); border-radius: 6px;
+  padding: 3px 7px; min-width: 1.6em; display: inline-block; text-align: center;
 }
 
 /* ---------- pill ---------- */
@@ -42,12 +42,14 @@ kbd {
   font: 400 14.5px/1 var(--font-text); cursor: pointer; white-space: nowrap;
   transition: background-color .15s, color .15s, border-color .15s;
 }
-.pill kbd { font-size: 11px; padding: 0 4px; }
+.pill kbd { font-size: 11px; padding: 2px 5px; }
 .pill[aria-pressed="true"], .pill.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .pill[aria-pressed="true"] kbd, .pill.is-on kbd { background: transparent; color: inherit; border-color: currentColor; }
 @media (hover: none) { .pill:active { background: var(--wash); } }
 @media (max-width: 600px) { .pill kbd { display: none; } }
 .pill.icon { width: 40px; padding: 0; justify-content: center; }
+/* the book bar's ? and Close buttons: a soft fill, no stroke */
+.pill.help-btn, .pill.close { border-color: transparent; background: color-mix(in srgb, var(--wash) 75%, transparent); }
 
 /* ---------- disc (desktop) / edge tab (phone): the only navigation chrome ---------- */
 .disc {
@@ -306,6 +308,75 @@ html.ink-cursor .row.sel, html.ink-cursor .term.sel { background: transparent; }
 .help dt { text-align: right; white-space: nowrap; }
 .help dd { margin: 0; }
 .help .k { grid-column: 1 / -1; margin-top: 10px; font: italic 500 14.5px/1.3 var(--font-display); color: var(--mute); }
+
+/* ---------- the keyboard legend (components/Legend.astro; each site passes its cards) ---------- */
+.legend-seed { position: fixed; left: 50%; bottom: 36px; width: 26px; height: 26px; margin-left: -13px; pointer-events: none; opacity: 0; }
+.legend { position: fixed; z-index: 35; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(780px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; overscroll-behavior: contain; padding: 26px 30px 28px; color: var(--on-accent); }
+.legend[hidden] { display: none; }
+html:not(.ink-cursor) .legend { background: var(--accent); border-radius: 28px; clip-path: circle(0 at 50% calc(100% - 25px)); transition: clip-path .45s cubic-bezier(.2,.75,.15,1); }
+html:not(.ink-cursor) .legend.open { clip-path: circle(150% at 50% calc(100% - 25px)); }
+.legend-head { display: flex; align-items: baseline; gap: 16px; margin: 0 0 18px; }
+.legend-head h2 { margin: 0; font: 400 34px/1 var(--font-display); color: var(--on-accent); }
+.legend-head p { margin: 0; font: italic 400 16px/1 var(--font-text); opacity: .75; }
+.legend-x { margin-left: auto; font: 400 13px/1 var(--font-text); letter-spacing: .1em; color: var(--on-accent); background: color-mix(in srgb, var(--on-accent) 16%, transparent); border: 0; border-radius: 999px; padding: 8px 13px; cursor: pointer; }
+.legend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px 10px; }
+.legend .card { display: grid; justify-items: center; gap: 6px; padding: 10px 6px 12px; border-radius: 18px; text-align: center; }
+.legend .card:hover { background: color-mix(in srgb, var(--on-accent) 9%, transparent); }
+.legend .caps { display: flex; gap: 5px; margin: 0; }
+.legend kbd { background: transparent; box-shadow: none; display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; font: 400 14px/1 var(--font-mono); color: var(--on-accent); border: 1px solid color-mix(in srgb, var(--on-accent) 55%, transparent); border-bottom-width: 3px; border-radius: 8px; }
+.legend kbd.hit { animation: cap .32s cubic-bezier(.3,1.5,.5,1); }
+@keyframes cap { 0% { transform: translateY(0); } 30% { transform: translateY(2px); border-bottom-width: 1px; background: color-mix(in srgb, var(--on-accent) 30%, transparent); } 100% { transform: none; } }
+.legend .what { margin: 0; font: 400 15px/1.3 var(--font-text); opacity: .9; text-wrap: balance; }
+.legend li, .legend .legend-head { opacity: 0; transform: translateY(8px); transition: opacity .12s, transform .2s; }
+.legend.open li, .legend.open .legend-head { opacity: 1; transform: none; transition: opacity .3s calc(.2s + var(--i, 0) * .04s), transform .45s cubic-bezier(.2,.75,.15,1) calc(.2s + var(--i, 0) * .04s); }
+.legend a.blob-on, .legend button.blob-on { color: var(--accent) !important; }
+
+/* the scenes: drawn in the paper colour on the ink; each plays when its card runs, and loops while hovered */
+.scene { width: 96px; height: 60px; overflow: visible; }
+.scene .fr { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; opacity: .8; }
+.scene .ln { fill: currentColor; opacity: .45; }
+.scene .hd, .scene .dot, .scene .thumb { fill: currentColor; }
+.scene .trk { fill: currentColor; opacity: .2; }
+.scene .hl { fill: currentColor; opacity: .22; }
+.scene .pool { fill: currentColor; opacity: .18; }
+.scene .bite { fill: var(--accent); }
+.scene * { transform-box: view-box; }
+.card.run .scene [class*="a-"] { animation-duration: 2.6s; animation-delay: var(--d, 0ms); animation-fill-mode: both; animation-timing-function: cubic-bezier(.45,.05,.3,1); }
+.card.run:hover .scene [class*="a-"] { animation-iteration-count: infinite; }
+.card.run .a-scroll { animation-name: lg-scroll; }
+@keyframes lg-scroll { 0%, 8% { transform: none; } 38%, 55% { transform: translateY(-22px); } 85%, 100% { transform: none; } }
+.card.run .a-jump { animation-name: lg-jump; animation-timing-function: cubic-bezier(.3,1.6,.5,1) !important; }
+@keyframes lg-jump { 0%, 20% { transform: none; } 35%, 65% { transform: translateY(24px); } 80%, 100% { transform: none; } }
+.card.run .a-ends { animation-name: lg-ends; }
+@keyframes lg-ends { 0%, 12% { transform: none; } 36%, 62% { transform: translateY(26px); } 86%, 100% { transform: none; } }
+.card.run .a-pool { animation-name: lg-pool; transform-origin: 40px 36px; }
+@keyframes lg-pool { 0%, 15% { transform: scale(0); } 45%, 70% { transform: scale(1); } 92%, 100% { transform: scale(0); } }
+.card.run .a-hop { animation-name: lg-hop; animation-timing-function: ease-out !important; }
+@keyframes lg-hop { 0%, 8% { transform: none; } 16% { transform: translateY(-12px); } 24% { transform: none; } 30% { transform: translateY(-4px); } 36%, 100% { transform: none; } }
+.card.run .a-mark { animation-name: lg-level; transform-origin: 41px 39px; }
+@keyframes lg-level { 0%, 18% { transform: none; } 30%, 70% { transform: rotate(17deg); } 85%, 100% { transform: none; } }
+.card.run .a-list { animation-name: lg-list; animation-timing-function: cubic-bezier(.3,1.4,.5,1) !important; }
+@keyframes lg-list { 0%, 14% { transform: none; } 28%, 42% { transform: translateY(14px); } 56%, 70% { transform: translateY(28px); } 76% { transform: translateY(28px) scale(.92); transform-origin: 48px 44px; } 82% { transform: translateY(28px); } 100% { transform: translateY(28px); opacity: 0; } }
+.card.run .a-tab { animation-name: lg-tab; animation-timing-function: cubic-bezier(.3,1.4,.5,1) !important; }
+@keyframes lg-tab { 0%, 14% { transform: none; } 30%, 46% { transform: translateX(29px); } 62%, 80% { transform: translateX(58px); } 100% { transform: none; } }
+.card.run .a-type { animation-name: lg-type; animation-delay: calc(var(--d, 0ms) + var(--n) * .18s) !important; }
+@keyframes lg-type { 0%, 10% { opacity: 0; transform: scale(.3); } 16%, 82% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; } }
+.scene .a-type { transform-origin: center; transform-box: fill-box; opacity: 0; }
+.card.run .a-caret { animation-name: lg-caret; animation-timing-function: steps(1) !important; }
+@keyframes lg-caret { 0%, 20%, 40%, 60%, 80% { opacity: 1; } 10%, 30%, 50%, 70%, 90%, 100% { opacity: 0; } }
+.card.run .a-bite { animation-name: lg-bite; }
+@keyframes lg-bite { 0%, 12% { transform: none; } 40%, 66% { transform: translate(-17px, 0); } 90%, 100% { transform: none; } }
+.card.run .a-rays { animation-name: lg-rays; transform-origin: 48px 30px; }
+@keyframes lg-rays { 0%, 12% { transform: none; opacity: .8; } 40%, 66% { transform: rotate(45deg) scale(.6); opacity: 0; } 90%, 100% { transform: none; opacity: .8; } }
+.card.run .a-open { animation-name: lg-open; transform-origin: 48px 52px; }
+.card.run .a-book { animation-name: lg-book; animation-timing-function: cubic-bezier(.3,1.4,.5,1) !important; }
+@keyframes lg-book { 0%, 14% { transform: none; } 24%, 40% { transform: translateY(14px); } 56%, 78% { transform: translate(34px, 7px); } 100% { transform: none; } }
+@keyframes lg-open { 0%, 10% { transform: scale(.06); } 40%, 75% { transform: scale(1); } 95%, 100% { transform: scale(.06); } }
+.card.run .a-close { animation-name: lg-close; transform-origin: 48px 52px; }
+@keyframes lg-close { 0%, 15% { transform: scale(1); } 45%, 70% { transform: scale(.06); } 95%, 100% { transform: scale(1); } }
+.card.run .a-closedot { animation-name: lg-closedot; transform-origin: 48px 52px; }
+@keyframes lg-closedot { 0%, 30% { transform: scale(0); } 45%, 70% { transform: scale(1.3); } 85%, 100% { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .legend, .legend li, .legend .legend-head { transition: none !important; } .scene [class*="a-"] { animation: none !important; } .scene .a-type { opacity: 1; } }
 
 /* ---------- liquid cursor ---------- */
 .ink { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: -1; }
