@@ -49,7 +49,8 @@ kbd {
 @media (max-width: 600px) { .pill kbd { display: none; } }
 .pill.icon { width: 40px; padding: 0; justify-content: center; }
 /* the book bar's ? and Close buttons: a soft fill, no stroke */
-.pill.help-btn, .pill.close { border-color: transparent; background: color-mix(in srgb, var(--wash) 75%, transparent); }
+.pill.help-btn, .pill.close, .pill.index-btn { border-color: transparent; background: color-mix(in srgb, var(--wash) 75%, transparent); }
+.pill.index-btn kbd { border-color: transparent; padding-inline: 2px; }   /* the i as a quiet hint, no cap drawn round it */
 .pill.close { letter-spacing: .1em; font-size: 13.5px; }   /* just "Esc", like the legend's */
 
 /* ---------- disc (desktop) / edge tab (phone): the only navigation chrome ---------- */
