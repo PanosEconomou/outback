@@ -52,7 +52,7 @@ const letters = [...new Set(terms.map((t) => t.letter))];
     <span class="book-count" id="count" aria-live="polite"></span>
     {!overlay && <button class="pill index-btn" type="button" data-open="index">Index <kbd>i</kbd></button>}
     <button class="pill icon help-btn" type="button" data-open="help" aria-label="Keyboard shortcuts">?</button>
-    {overlay && <button class="pill close" type="button" data-close>Close <kbd>Esc</kbd></button>}
+    {overlay && <button class="pill close" type="button" data-close aria-label="Close">Esc</button>}
   </div>
   {!shell && <div class="book-body">
   <h2 class="part" id="contents">Contents</h2>

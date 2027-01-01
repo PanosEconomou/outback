@@ -50,6 +50,7 @@ kbd {
 .pill.icon { width: 40px; padding: 0; justify-content: center; }
 /* the book bar's ? and Close buttons: a soft fill, no stroke */
 .pill.help-btn, .pill.close { border-color: transparent; background: color-mix(in srgb, var(--wash) 75%, transparent); }
+.pill.close { letter-spacing: .1em; font-size: 13.5px; }   /* just "Esc", like the legend's */
 
 /* ---------- disc (desktop) / edge tab (phone): the only navigation chrome ---------- */
 .disc {
