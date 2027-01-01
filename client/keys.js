@@ -232,7 +232,7 @@ document.addEventListener('keydown', (e) => {
       const lq = q.toLowerCase(), has = (el) => (el.dataset.q || el.textContent).toLowerCase().includes(lq);
       const first = (lq && (pool.find(has) || items('contents').find(has) || items('index').find(has))) || pool[0];
       select(first || null);
-      if (e.key === 'Enter' && first && q) activate();   // typed and pressed Enter: go to the first match
+      // (Enter, like Esc and ↓, only moves you onto the best match: a second Enter opens it, as on the blog)
     }
     return;
   }
